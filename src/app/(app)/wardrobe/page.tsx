@@ -89,6 +89,7 @@ export default async function WardrobePage({
       {/* 아이템 수 */}
       <p className="text-xs text-gray-400 mb-3">{garments?.length ?? 0}개의 아이템</p>
 
+
       {/* 갤러리 */}
       {!garments || garments.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center mt-6">

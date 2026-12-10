@@ -16,6 +16,7 @@ export default async function FittingHistoryPage() {
     <div className="px-4 pt-6 pb-4">
       <h1 className="text-xl font-bold text-gray-900 mb-5">피팅 기록</h1>
 
+
       {!tryOns || tryOns.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center mt-6">
           <p className="text-3xl mb-2">✨</p>

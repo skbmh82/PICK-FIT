@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { deleteTryOn } from "@/lib/tryon/actions";
+import ImageViewer from "@/components/ImageViewer";
 
 type TryOn = {
   id: string;
@@ -13,6 +14,11 @@ type TryOn = {
 
 export default function FittingHistoryGrid({ tryOns }: { tryOns: TryOn[] }) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+
+  // 결과 이미지가 있는 기록만 뷰어에서 넘겨볼 수 있게
+  const viewable = tryOns.filter((t) => t.result_url);
+  const images = viewable.map((t) => t.result_url!);
 
   async function handleDelete(e: React.MouseEvent, id: string) {
     e.preventDefault();
@@ -29,17 +35,33 @@ export default function FittingHistoryGrid({ tryOns }: { tryOns: TryOn[] }) {
   }
 
   return (
+    <>
+    {viewerIndex !== null && images.length > 0 && (
+      <ImageViewer
+        images={images}
+        index={Math.min(viewerIndex, images.length - 1)}
+        onIndexChange={setViewerIndex}
+        onClose={() => setViewerIndex(null)}
+      />
+    )}
     <div className="grid grid-cols-2 gap-3">
       {tryOns.map((item) => (
         <div key={item.id} className="relative group rounded-xl overflow-hidden bg-white border border-gray-100 shadow-sm">
           <div className="aspect-[3/4] relative bg-gray-100">
             {item.result_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={item.result_url}
-                alt="피팅 결과"
-                className={`w-full h-full object-cover transition ${deletingId === item.id ? "opacity-40" : ""}`}
-              />
+              <button
+                type="button"
+                onClick={() => setViewerIndex(viewable.findIndex((t) => t.id === item.id))}
+                className="w-full h-full cursor-zoom-in"
+                aria-label="피팅 결과 크게 보기"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.result_url}
+                  alt="피팅 결과"
+                  className={`w-full h-full object-cover transition ${deletingId === item.id ? "opacity-40" : ""}`}
+                />
+              </button>
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center gap-1">
                 <p className="text-xl">😢</p>
@@ -67,5 +89,6 @@ export default function FittingHistoryGrid({ tryOns }: { tryOns: TryOn[] }) {
         </div>
       ))}
     </div>
+    </>
   );
 }

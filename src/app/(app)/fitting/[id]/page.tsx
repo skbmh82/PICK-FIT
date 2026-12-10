@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef, Suspense } from "react";
+import { useEffect, useState, useRef, Suspense } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import ImageViewer from "@/components/ImageViewer";
 
 type Status = "processing" | "done" | "failed";
 
@@ -39,7 +40,7 @@ function FittingResultInner() {
   const [tipIdx, setTipIdx] = useState(0);
   const [stageIdx, setStageIdx] = useState(0);
   const [tipVisible, setTipVisible] = useState(true);
-  const predictionIdRef = useRef<string | null>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 경과 시간
@@ -69,46 +70,52 @@ function FittingResultInner() {
     return () => clearInterval(t);
   }, [status]);
 
-  const poll = useCallback(async (predictionId: string) => {
-    try {
-      const res = await fetch(`/api/tryon/poll?id=${predictionId}&tryOnId=${id}`);
-      const data = await res.json();
-      if (data.status === "done") {
-        setResultUrl(data.resultUrl);
-        setStatus("done");
-      } else if (data.status === "failed") {
-        setErrorMsg(data.error ?? "AI 처리 실패");
-        setStatus("failed");
-      } else {
-        pollTimerRef.current = setTimeout(() => poll(predictionId), 5000);
-      }
-    } catch {
-      pollTimerRef.current = setTimeout(() => poll(predictionId), 5000);
-    }
-  }, [id]);
-
-  const startTryOn = useCallback(async () => {
-    if (!userImg || !garmImg) return;
-    try {
-      const res = await fetch("/api/tryon", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tryOnId: id, userImageUrl: userImg, garmentImageUrl: garmImg }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setErrorMsg(data.error ?? "예측 시작 실패"); setStatus("failed"); return; }
-      predictionIdRef.current = data.predictionId;
-      poll(data.predictionId);
-    } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : "네트워크 오류");
-      setStatus("failed");
-    }
-  }, [id, userImg, garmImg, poll]);
-
+  // 피팅 시작/재개. 서버가 중복 실행을 막으므로 새로고침·뒤로가기로 다시 열려도 과금 없이
+  // 완료된 결과를 보여주거나 진행 중인 예측을 이어서 폴링함
   useEffect(() => {
-    startTryOn();
-    return () => { if (pollTimerRef.current) clearTimeout(pollTimerRef.current); };
-  }, [startTryOn]);
+    let cancelled = false;
+    const later = (fn: () => void, ms: number) => {
+      if (!cancelled) pollTimerRef.current = setTimeout(fn, ms);
+    };
+    const finish = (url: string) => { if (!cancelled) { setResultUrl(url); setStatus("done"); } };
+    const fail = (msg: string) => { if (!cancelled) { setErrorMsg(msg); setStatus("failed"); } };
+
+    async function poll(predictionId: string) {
+      try {
+        const res = await fetch(`/api/tryon/poll?id=${predictionId}&tryOnId=${id}`);
+        const data = await res.json();
+        if (data.status === "done") finish(data.resultUrl);
+        else if (data.status === "failed" || !res.ok) fail(data.error ?? "AI 처리 실패");
+        else later(() => poll(predictionId), 5000);
+      } catch {
+        later(() => poll(predictionId), 5000);
+      }
+    }
+
+    async function start() {
+      try {
+        const res = await fetch("/api/tryon", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tryOnId: id, userImageUrl: userImg, garmentImageUrl: garmImg }),
+        });
+        const data = await res.json();
+        if (cancelled) return;
+        if (data.status === "done") finish(data.resultUrl);
+        else if (data.predictionId) poll(data.predictionId);
+        else if (res.status === 202) later(start, 3000); // 다른 요청이 예측을 만드는 중
+        else fail(data.error ?? "예측 시작 실패");
+      } catch (e) {
+        fail(e instanceof Error ? e.message : "네트워크 오류");
+      }
+    }
+
+    start();
+    return () => {
+      cancelled = true;
+      if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+    };
+  }, [id, userImg, garmImg]);
 
   // ── 로딩 화면 ──────────────────────────────────────
   if (status === "processing") {
@@ -237,10 +244,23 @@ function FittingResultInner() {
         <h1 className="text-lg font-bold text-gray-900">피팅 결과</h1>
         <Link href="/home" className="text-sm text-gray-400 hover:text-gray-600">홈으로</Link>
       </div>
-      <div className="rounded-2xl overflow-hidden bg-gray-100 mb-4 aspect-[3/4]">
+      {viewerIndex !== null && (
+        <ImageViewer
+          images={[resultUrl!]}
+          index={0}
+          onIndexChange={setViewerIndex}
+          onClose={() => setViewerIndex(null)}
+        />
+      )}
+      <button
+        type="button"
+        onClick={() => setViewerIndex(0)}
+        aria-label="피팅 결과 크게 보기"
+        className="block w-full rounded-2xl overflow-hidden bg-gray-100 mb-4 aspect-[3/4] cursor-zoom-in"
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={resultUrl!} alt="피팅 결과" className="w-full h-full object-cover" />
-      </div>
+      </button>
       <div className="flex gap-3 mb-6">
         <div className="flex-1 text-center">
           <div className="rounded-xl overflow-hidden aspect-[3/4] bg-gray-100 mb-1">

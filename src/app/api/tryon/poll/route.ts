@@ -19,7 +19,31 @@ export async function GET(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const prediction = await replicate.predictions.get(predictionId);
+  // 본인 피팅이고 해당 예측이 연결된 경우만 처리
+  const { data: tryOn } = await supabase
+    .from("try_ons")
+    .select("status, result_url, prediction_id")
+    .eq("id", tryOnId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!tryOn || tryOn.prediction_id !== predictionId) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  // 이미 완료 → 다시 다운로드/업로드하지 않음
+  if (tryOn.status === "done" && tryOn.result_url) {
+    return NextResponse.json({ status: "done", resultUrl: tryOn.result_url });
+  }
+
+  let prediction;
+  try {
+    prediction = await replicate.predictions.get(predictionId);
+  } catch (e) {
+    // 예측 조회 불가(만료 등) → 무한 폴링 대신 실패 처리
+    console.error("[poll] prediction get failed:", e);
+    await supabaseAdmin.from("try_ons").update({ status: "failed" }).eq("id", tryOnId).eq("user_id", user.id);
+    return NextResponse.json({ status: "failed", error: "피팅 결과를 가져오지 못했습니다." });
+  }
 
   if (prediction.status === "succeeded") {
     const output = prediction.output;

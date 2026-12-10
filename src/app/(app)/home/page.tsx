@@ -65,7 +65,7 @@ export default async function HomePage() {
       {/* 최근 피팅 */}
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-base font-semibold text-gray-900">최근 피팅</h2>
-        <Link href="/wardrobe" className="text-xs text-violet-600 font-medium">
+        <Link href="/fitting" className="text-xs text-violet-600 font-medium">
           전체 보기
         </Link>
       </div>

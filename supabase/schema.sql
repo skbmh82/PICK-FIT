@@ -29,6 +29,7 @@ create table if not exists public.try_ons (
   garment_id uuid not null references public.garments(id) on delete cascade,
   result_url text,
   status     text not null default 'pending' check (status in ('pending', 'processing', 'done', 'failed')),
+  prediction_id text,  -- Replicate 예측 ID (중복 실행 방지·폴링 재개용)
   cost       numeric(10, 4) default 0.03,
   created_at timestamptz not null default now()
 );

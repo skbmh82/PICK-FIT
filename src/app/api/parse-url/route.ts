@@ -19,6 +19,21 @@ function getShopName(host: string): string {
   return map[host] ?? host.replace(/^www\./, "");
 }
 
+// 이미지 바이트를 Supabase Storage에 저장 → 영구 URL 반환 (실패 시 null)
+async function storeImage(buffer: ArrayBuffer, contentType: string): Promise<string | null> {
+  const ext = contentType.includes("png") ? "png" : contentType.includes("webp") ? "webp" : "jpg";
+  const path = `parsed/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+
+  const { error } = await supabaseAdmin.storage
+    .from("garments")
+    .upload(path, buffer, { contentType, upsert: false });
+
+  if (error) return null;
+
+  const { data: { publicUrl } } = supabaseAdmin.storage.from("garments").getPublicUrl(path);
+  return publicUrl;
+}
+
 // 외부 이미지를 Supabase Storage에 복사 → 영구 URL 반환
 async function proxyImage(externalUrl: string): Promise<string> {
   try {
@@ -33,17 +48,7 @@ async function proxyImage(externalUrl: string): Promise<string> {
 
     const buffer = await res.arrayBuffer();
     const contentType = res.headers.get("content-type") ?? "image/jpeg";
-    const ext = contentType.includes("png") ? "png" : contentType.includes("webp") ? "webp" : "jpg";
-    const path = `parsed/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
-
-    const { error } = await supabaseAdmin.storage
-      .from("garments")
-      .upload(path, buffer, { contentType, upsert: false });
-
-    if (error) return externalUrl;
-
-    const { data: { publicUrl } } = supabaseAdmin.storage.from("garments").getPublicUrl(path);
-    return publicUrl;
+    return (await storeImage(buffer, contentType)) ?? externalUrl;
   } catch {
     return externalUrl; // 실패 시 원본 URL 반환
   }
@@ -140,16 +145,27 @@ export async function POST(request: NextRequest) {
       },
       signal: AbortSignal.timeout(10000),
     });
+
+    // 이미지 주소를 직접 붙여넣은 경우 → 그 이미지를 그대로 사용
+    const contentType = res.headers.get("content-type") ?? "";
+    if (res.ok && contentType.startsWith("image/")) {
+      const stored = await storeImage(await res.arrayBuffer(), contentType);
+      if (!stored) {
+        return NextResponse.json({ error: "이미지를 저장하지 못했습니다. 화면 캡처로 가져와주세요." }, { status: 502 });
+      }
+      return NextResponse.json({ imageUrl: stored, title: "", shopName: getShopName(host), sourceUrl: url });
+    }
+
     html = await res.text();
   } catch {
-    return NextResponse.json({ error: "페이지를 불러오지 못했습니다. 직접 이미지를 업로드해주세요." }, { status: 502 });
+    return NextResponse.json({ error: "페이지를 불러오지 못했습니다." }, { status: 502 });
   }
 
   const rawImage = extractImageUrl(html, host);
 
   if (!rawImage) {
     return NextResponse.json({
-      error: `이 쇼핑몰은 이미지 자동 인식이 어렵습니다. 상품 이미지를 직접 업로드해주세요.`,
+      error: "이 쇼핑몰은 이미지 자동 인식이 안 돼요.",
     }, { status: 404 });
   }
 

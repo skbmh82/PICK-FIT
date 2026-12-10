@@ -13,15 +13,51 @@ export async function POST(request: NextRequest) {
 
   const { tryOnId, userImageUrl, garmentImageUrl } = await request.json();
 
-  // 카테고리 조회 → IDM-VTON category 매핑
   const { data: tryOn } = await supabase
     .from("try_ons")
-    .select("garments(category)")
+    .select("status, result_url, prediction_id, created_at, garments(category)")
     .eq("id", tryOnId)
     .eq("user_id", user.id)
     .single();
 
-  const rawCategory = (tryOn?.garments as { category?: string } | null)?.category ?? "top";
+  if (!tryOn) return NextResponse.json({ error: "피팅 기록을 찾을 수 없습니다." }, { status: 404 });
+
+  // 중복 실행 방지: pending 상태일 때만 새 예측 생성 (새로고침·뒤로가기로 다시 열려도 과금 없음)
+  if (tryOn.status === "done") {
+    return NextResponse.json({ status: "done", resultUrl: tryOn.result_url });
+  }
+  if (tryOn.status === "failed") {
+    return NextResponse.json({ error: "이전에 실패한 피팅입니다. 다시 시도해주세요." }, { status: 409 });
+  }
+  if (tryOn.status === "processing") {
+    // 이미 실행 중 → 기존 예측을 이어서 폴링
+    if (tryOn.prediction_id) return NextResponse.json({ predictionId: tryOn.prediction_id });
+    // 예측 ID가 아직 없음: 다른 요청이 생성 중이면 잠시 후 재요청, 3분 넘게 멈춰 있으면 실패 처리
+    const stuck = Date.now() - new Date(tryOn.created_at).getTime() > 3 * 60 * 1000;
+    if (!stuck) return NextResponse.json({ status: "starting" }, { status: 202 });
+    await supabaseAdmin.from("try_ons").update({ status: "failed" }).eq("id", tryOnId).eq("user_id", user.id);
+    return NextResponse.json({ error: "피팅이 중단되었습니다. 다시 시도해주세요." }, { status: 409 });
+  }
+
+  if (!userImageUrl || !garmentImageUrl) {
+    return NextResponse.json({ error: "이미지 정보가 없습니다." }, { status: 400 });
+  }
+
+  // pending → processing 원자적 전환: 동시에 두 요청이 와도 한 쪽만 통과
+  const { data: claimed } = await supabaseAdmin
+    .from("try_ons")
+    .update({ status: "processing" })
+    .eq("id", tryOnId)
+    .eq("user_id", user.id)
+    .eq("status", "pending")
+    .select("id");
+
+  if (!claimed?.length) {
+    return NextResponse.json({ status: "starting" }, { status: 202 });
+  }
+
+  // 카테고리 → IDM-VTON category 매핑
+  const rawCategory = (tryOn.garments as { category?: string } | null)?.category ?? "top";
   const categoryMap: Record<string, string> = {
     top:    "upper_body",
     outer:  "upper_body",
@@ -30,8 +66,6 @@ export async function POST(request: NextRequest) {
     etc:    "upper_body",
   };
   const idmCategory = categoryMap[rawCategory] ?? "upper_body";
-
-  await supabaseAdmin.from("try_ons").update({ status: "processing" }).eq("id", tryOnId).eq("user_id", user.id);
 
   const maxAttempts = 4;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -49,6 +83,7 @@ export async function POST(request: NextRequest) {
           seed: 42,
         },
       });
+      await supabaseAdmin.from("try_ons").update({ prediction_id: prediction.id }).eq("id", tryOnId).eq("user_id", user.id);
       return NextResponse.json({ predictionId: prediction.id });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);

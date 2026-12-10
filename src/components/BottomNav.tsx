@@ -24,7 +24,7 @@ const navItems = [
   },
   {
     href: "/add",
-    label: "",
+    label: "입어보기",
     icon: () => (
       <div className="w-14 h-14 rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 flex items-center justify-center shadow-lg -mt-6">
         <svg viewBox="0 0 24 24" className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth={2.2}>
@@ -35,10 +35,11 @@ const navItems = [
   },
   {
     href: "/fitting",
-    label: "피팅",
+    label: "피팅 기록",
+    // 사진 갤러리 아이콘 (프로필 아이콘과 구분)
     icon: (active: boolean) => (
-      <svg viewBox="0 0 24 24" className="w-6 h-6" fill={active ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+      <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
       </svg>
     ),
   },
@@ -60,7 +61,10 @@ export default function BottomNav() {
     <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 safe-area-pb">
       <div className="max-w-lg mx-auto flex items-center justify-around px-2 h-16">
         {navItems.map(({ href, label, icon }) => {
-          const active = pathname === href;
+          // 하위 화면(/fitting/[id] 등)에서도 해당 탭 표시. 단 /fitting/new는 입어보기 흐름이라 제외
+          const active =
+            pathname === href ||
+            (pathname.startsWith(href + "/") && !(href === "/fitting" && pathname.startsWith("/fitting/new")));
           return (
             <Link
               key={href}

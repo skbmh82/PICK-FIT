@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useTransition } from "react";
+import { useState, useRef, useTransition, useEffect } from "react";
 import { addGarmentByUrl, addGarmentByUpload } from "@/lib/garments/actions";
 import { useRouter } from "next/navigation";
 
@@ -16,7 +16,7 @@ const CATEGORIES = [
 ];
 
 export default function AddPage() {
-  const [tab, setTab] = useState<Tab>("url");
+  const [tab, setTab] = useState<Tab>("upload");
   const [url, setUrl] = useState("");
   const [preview, setPreview] = useState<{ imageUrl: string; title: string; shopName: string } | null>(null);
   const [category, setCategory] = useState("top");
@@ -26,8 +26,7 @@ export default function AddPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const [pastedFile, setPastedFile] = useState<File | null>(null);
-  const [manualImageUrl, setManualImageUrl] = useState("");
-  const [showManualInput, setShowManualInput] = useState(false);
+  const [showFallback, setShowFallback] = useState(false);
 
   // 화면 캡쳐 오버레이
   const [captureScreen, setCaptureScreen] = useState<string | null>(null);
@@ -39,12 +38,29 @@ export default function AddPage() {
 
   const router = useRouter();
 
+  // Ctrl+V로 클립보드 이미지 붙여넣기 → 사진·캡처 탭으로 전환
+  useEffect(() => {
+    function onPaste(e: ClipboardEvent) {
+      const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith("image/"));
+      const file = item?.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      if (file.size > 10 * 1024 * 1024) { setError("파일 크기는 10MB 이하만 가능합니다."); return; }
+      setTab("upload");
+      setPreview(null);
+      setError("");
+      setPastedFile(file);
+      setFilePreview(URL.createObjectURL(file));
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
 
   async function handleParse() {
     if (!url.trim()) return;
     setError("");
     setPreview(null);
-    setShowManualInput(false);
+    setShowFallback(false);
     setIsParsing(true);
     try {
       const res = await fetch("/api/parse-url", {
@@ -55,25 +71,25 @@ export default function AddPage() {
       const data = await res.json();
       if (!res.ok) {
         setError(data.error);
-        setShowManualInput(true);
+        setShowFallback(true);
         return;
       }
       setPreview(data);
     } catch {
       setError("네트워크 오류가 발생했습니다.");
-      setShowManualInput(true);
+      setShowFallback(true);
     } finally {
       setIsParsing(false);
     }
   }
 
-  function handleManualImage() {
-    if (!manualImageUrl.trim()) return;
-    const host = (() => { try { return new URL(url).hostname; } catch { return ""; } })();
-    const shopName = host.replace(/^www\./, "").split(".")[0] ?? "직접 입력";
-    setPreview({ imageUrl: manualImageUrl.trim(), title: "", shopName });
-    setShowManualInput(false);
+  // 링크 인식 실패 시 → 사진·캡처 탭으로 옮겨 바로 화면 캡처 시작
+  function switchToCapture() {
+    setTab("upload");
+    setPreview(null);
+    setShowFallback(false);
     setError("");
+    handleScreenCapture();
   }
 
   // 화면 캡쳐: getDisplayMedia → 오버레이 표시
@@ -83,7 +99,22 @@ export default function AddPage() {
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      // Chrome은 탭/창 공유 시 기본적으로 그 화면으로 이동함 → CaptureController로 PICK FIT에 머물게 함
+      const controller =
+        typeof window !== "undefined" && "CaptureController" in window
+          ? new (window as unknown as { CaptureController: new () => { setFocusBehavior(b: string): void } }).CaptureController()
+          : undefined;
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: false,
+        ...(controller ? { controller } : {}),
+      } as DisplayMediaStreamOptions);
+      // 반드시 getDisplayMedia 직후(같은 태스크) 호출해야 적용됨
+      try {
+        controller?.setFocusBehavior("no-focus-change");
+      } catch {
+        // 전체 화면 공유 등 포커스 전환이 없는 경우 예외 발생 → 무시
+      }
       const video = document.createElement("video");
       video.srcObject = stream;
       await video.play();
@@ -263,15 +294,15 @@ export default function AddPage() {
 
         {/* 탭 */}
         <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
-          {(["url", "upload"] as Tab[]).map((t) => (
+          {(["upload", "url"] as Tab[]).map((t) => (
             <button
               key={t}
-              onClick={() => { setTab(t); setError(""); setPreview(null); setFilePreview(null); setPastedFile(null); }}
+              onClick={() => { setTab(t); setError(""); setPreview(null); setShowFallback(false); setFilePreview(null); setPastedFile(null); }}
               className={`flex-1 py-2 text-sm font-medium rounded-lg transition ${
                 tab === t ? "bg-white text-violet-600 shadow-sm" : "text-gray-500 hover:text-gray-700"
               }`}
             >
-              {t === "url" ? "🔗 쇼핑몰 URL" : "📷 이미지 업로드"}
+              {t === "upload" ? "📷 사진·캡처" : "🔗 링크로 가져오기"}
             </button>
           ))}
         </div>
@@ -283,9 +314,9 @@ export default function AddPage() {
               <input
                 type="url"
                 value={url}
-                onChange={(e) => { setUrl(e.target.value); setPreview(null); }}
+                onChange={(e) => { setUrl(e.target.value); setPreview(null); setShowFallback(false); }}
                 onKeyDown={(e) => e.key === "Enter" && handleParse()}
-                placeholder="쇼핑몰 상품 URL을 붙여넣으세요"
+                placeholder="상품 페이지 링크 또는 이미지 주소"
                 className="flex-1 px-4 py-3 rounded-xl border border-gray-200 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-transparent"
               />
               <button
@@ -298,31 +329,22 @@ export default function AddPage() {
             </div>
 
             <p className="text-xs text-gray-400 text-center">
-              무신사 · 29CM · 지그재그 · 쿠팡 · 에이블리 등 대부분의 쇼핑몰 지원
+              일부 쇼핑몰은 자동 인식이 안 될 수 있어요
             </p>
 
-            {showManualInput && (
+            {showFallback && (
               <div className="rounded-2xl border border-orange-100 bg-orange-50 p-4 space-y-3">
-                <p className="text-xs text-orange-600 font-medium">
-                  💡 상품 이미지를 우클릭 → <b>"이미지 주소 복사"</b> 후 아래에 붙여넣으세요
+                <button
+                  type="button"
+                  onClick={switchToCapture}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-semibold flex items-center justify-center gap-2"
+                >
+                  <span>✂️</span>
+                  <span>화면 캡처로 가져오기</span>
+                </button>
+                <p className="text-xs text-orange-600 text-center">
+                  또는 상품 사진을 우클릭 → <b>이미지 주소 복사</b> 후 위 칸에 붙여넣으세요
                 </p>
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    value={manualImageUrl}
-                    onChange={(e) => setManualImageUrl(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleManualImage()}
-                    placeholder="https://... 이미지 URL 붙여넣기"
-                    className="flex-1 px-3 py-2 rounded-xl border border-orange-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300"
-                  />
-                  <button
-                    onClick={handleManualImage}
-                    disabled={!manualImageUrl.trim()}
-                    className="px-4 py-2 bg-orange-500 text-white text-sm font-medium rounded-xl disabled:opacity-50"
-                  >
-                    확인
-                  </button>
-                </div>
               </div>
             )}
 
@@ -333,23 +355,23 @@ export default function AddPage() {
                   src={preview.imageUrl}
                   alt="상품 이미지"
                   className="w-20 h-24 object-cover rounded-xl border border-gray-200 bg-white"
-                  onError={() => setShowManualInput(true)}
+                  onError={() => setShowFallback(true)}
                 />
                 <div className="flex-1 min-w-0">
                   <span className="text-xs font-medium text-violet-600 bg-violet-100 px-2 py-0.5 rounded-full">
                     {preview.shopName}
                   </span>
                   <p className="text-sm text-gray-700 mt-1.5 line-clamp-2">{preview.title}</p>
-                  {showManualInput ? (
+                  {showFallback ? (
                     <p className="text-xs text-orange-500 mt-1 font-medium">⚠️ 이미지를 불러올 수 없어요</p>
                   ) : (
                     <p className="text-xs text-green-600 mt-1 font-medium">✓ 이미지 인식 완료</p>
                   )}
                   <button
-                    onClick={() => setShowManualInput(true)}
+                    onClick={() => setShowFallback(true)}
                     className="mt-2 text-xs text-violet-500 underline underline-offset-2"
                   >
-                    🔗 이미지 주소 직접 입력
+                    원하는 사진이 아니에요
                   </button>
                 </div>
               </div>
@@ -360,6 +382,19 @@ export default function AddPage() {
         {/* 업로드 탭 */}
         {tab === "upload" && (
           <div className="space-y-3">
+            {/* 화면 캡쳐 버튼 (가장 확실한 방법 → 맨 위) */}
+            <button
+              type="button"
+              onClick={handleScreenCapture}
+              className="w-full py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-md transition"
+            >
+              <span>✂️</span>
+              <span>화면 캡처해서 가져오기</span>
+            </button>
+            <p className="text-xs text-gray-400 text-center">
+              쇼핑몰 탭을 고른 뒤 옷 부분만 드래그하세요 · Ctrl+V로 붙여넣기도 돼요
+            </p>
+
             <label className="block cursor-pointer">
               <div
                 className={`rounded-2xl border-2 border-dashed flex flex-col items-center justify-center transition min-h-48 ${
@@ -372,7 +407,7 @@ export default function AddPage() {
                 ) : (
                   <div className="text-center py-10">
                     <p className="text-3xl mb-2">📷</p>
-                    <p className="text-sm font-medium text-gray-600">클릭해서 이미지 선택</p>
+                    <p className="text-sm font-medium text-gray-600">또는 사진 파일 선택</p>
                     <p className="text-xs text-gray-400 mt-1">JPG, PNG, WEBP · 최대 10MB</p>
                   </div>
                 )}
@@ -385,19 +420,6 @@ export default function AddPage() {
                 className="hidden"
               />
             </label>
-
-            {/* 화면 캡쳐 버튼 */}
-            <button
-              type="button"
-              onClick={handleScreenCapture}
-              className="w-full py-3 rounded-2xl border-2 border-violet-200 text-violet-600 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-violet-50 active:bg-violet-100 transition"
-            >
-              <span>✂️</span>
-              <span>화면 캡쳐해서 가져오기</span>
-            </button>
-            <p className="text-xs text-gray-400 text-center">
-              버튼을 누르면 화면 공유 → 원하는 영역만 드래그해서 선택하세요
-            </p>
           </div>
         )}
 
