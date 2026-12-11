@@ -25,16 +25,13 @@ export default async function WardrobePage({
   if (category !== "all") query = query.eq("category", category);
   if (shop) query = query.eq("shop_name", shop);
 
-  const { data: rawGarments } = await query;
+  // 옷 목록과 보유 쇼핑몰 목록을 동시에 조회
+  const [{ data: rawGarments }, { data: allGarments }] = await Promise.all([
+    query,
+    supabase.from("garments").select("shop_name").eq("user_id", user!.id).not("shop_name", "is", null),
+  ]);
   const signed = await signUrls((rawGarments ?? []).map((g) => g.image_url), user!.id);
   const garments = rawGarments?.map((g, i) => ({ ...g, image_url: signed[i] ?? "" }));
-
-  // 보유한 쇼핑몰 목록
-  const { data: allGarments } = await supabase
-    .from("garments")
-    .select("shop_name")
-    .eq("user_id", user!.id)
-    .not("shop_name", "is", null);
 
   const shops = [...new Set((allGarments ?? []).map((g) => g.shop_name).filter(Boolean))];
 

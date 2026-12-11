@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useTransition, useEffect } from "react";
+import { useState, useRef, useTransition, useEffect, useSyncExternalStore } from "react";
 import { addGarmentByUrl, addGarmentByUpload } from "@/lib/garments/actions";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
@@ -9,6 +9,21 @@ type Tab = "url" | "upload";
 type SelRect = { x: number; y: number; w: number; h: number };
 
 const CATEGORIES = ["top", "bottom", "dress", "outer", "etc"] as const;
+const MAX_UPLOAD = 10 * 1024 * 1024; // 서버 제한
+const MAX_SOURCE = 30 * 1024 * 1024; // 자르기 전 원본 (잘라서 JPEG로 다시 저장하므로 넉넉히)
+const MAX_EDGE = 2400; // 자르기용 캔버스 최대 변 길이 (메모리 절약)
+const MIN_SEL = 20; // 이보다 작은 선택은 실수로 보고 무시
+
+// 휴대폰·태블릿 여부 (화면 캡처 미지원, 손가락 조작)
+function detectMobile() {
+  return /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || window.matchMedia("(pointer: coarse)").matches;
+}
+const noopSubscribe = () => () => {};
+
+// 공유 문구("상품명 https://...")에서 링크만 꺼내기
+function extractUrl(text: string): string | null {
+  return text.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null;
+}
 
 export default function AddPage() {
   const [tab, setTab] = useState<Tab>("upload");
@@ -20,41 +35,47 @@ export default function AddPage() {
   const [isPending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
-  const [pastedFile, setPastedFile] = useState<File | null>(null);
+  const [pickedFile, setPickedFile] = useState<File | null>(null);
   const [showFallback, setShowFallback] = useState(false);
 
-  // 화면 캡쳐 오버레이
-  const [captureScreen, setCaptureScreen] = useState<string | null>(null);
-  const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
-  const [isSelecting, setIsSelecting] = useState(false);
-  const [selStart, setSelStart] = useState<{ x: number; y: number } | null>(null);
+  // 서버 렌더링 땐 PC로 가정 → 브라우저에서 실제 기기로 판단
+  const isMobile = useSyncExternalStore(noopSubscribe, detectMobile, () => false);
+  const canCapture = useSyncExternalStore(
+    noopSubscribe,
+    () => !detectMobile() && !!navigator.mediaDevices?.getDisplayMedia,
+    () => false,
+  );
+
+  // 자르기 화면 (화면 캡처·업로드 사진 공용)
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const cropCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cropBoxRef = useRef<HTMLDivElement>(null);
+  const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
   const [selRect, setSelRect] = useState<SelRect | null>(null);
 
   const router = useRouter();
   const { t } = useT();
 
-  // Ctrl+V로 클립보드 이미지 붙여넣기 → 사진·캡처 탭으로 전환
+  // Ctrl+V로 클립보드 이미지 붙여넣기 → 자르기 화면으로
   useEffect(() => {
     function onPaste(e: ClipboardEvent) {
       const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith("image/"));
       const file = item?.getAsFile();
       if (!file) return;
       e.preventDefault();
-      if (file.size > 10 * 1024 * 1024) { setError(t("err.fileTooLarge")); return; }
       setTab("upload");
       setPreview(null);
-      setError("");
-      setPastedFile(file);
-      setFilePreview(URL.createObjectURL(file));
+      openCropFromFile(file);
     }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function handleParse() {
-    if (!url.trim()) return;
+  // ── 링크 가져오기 ──
+  async function handleParse(target = url) {
+    const link = target.trim();
+    if (!link) return;
     setError("");
     setPreview(null);
     setShowFallback(false);
@@ -63,7 +84,7 @@ export default function AddPage() {
       const res = await fetch("/api/parse-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim() }),
+        body: JSON.stringify({ url: link }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -80,16 +101,137 @@ export default function AddPage() {
     }
   }
 
-  // 링크 인식 실패 시 → 사진·캡처 탭으로 옮겨 바로 화면 캡처 시작
-  function switchToCapture() {
+  // 붙여넣은 내용에 상품명 등이 섞여 있어도 링크만 넣고 바로 가져오기
+  function onUrlPaste(e: React.ClipboardEvent<HTMLInputElement>) {
+    const link = extractUrl(e.clipboardData.getData("text"));
+    if (!link) return;
+    e.preventDefault();
+    setUrl(link);
+    handleParse(link);
+  }
+
+  // 모바일 "붙여넣기" 버튼
+  async function pasteFromClipboard() {
+    setError("");
+    try {
+      const text = await navigator.clipboard.readText();
+      const link = extractUrl(text);
+      if (!link) { setError(t("add.noLinkInClipboard")); return; }
+      setUrl(link);
+      handleParse(link);
+    } catch {
+      setError(t("add.pasteFail"));
+    }
+  }
+
+  // 링크 인식 실패 시 → PC는 화면 캡처, 휴대폰은 스크린샷 선택
+  function switchToImage() {
     setTab("upload");
     setPreview(null);
     setShowFallback(false);
     setError("");
-    handleScreenCapture();
+    if (canCapture) handleScreenCapture();
+    else fileRef.current?.click(); // 클릭 이벤트 안에서 호출해야 파일 선택창이 열림
   }
 
-  // 화면 캡쳐: getDisplayMedia → 오버레이 표시
+  // ── 자르기 화면 ──
+  function openCrop(canvas: HTMLCanvasElement, displayUrl: string) {
+    if (cropSrc) URL.revokeObjectURL(cropSrc);
+    cropCanvasRef.current = canvas;
+    setSelRect(null);
+    setDragStart(null);
+    setError("");
+    setCropSrc(displayUrl);
+  }
+
+  function openCropFromFile(file: File) {
+    if (!file.type.startsWith("image/")) { setError(t("add.imageOpenFail")); return; }
+    if (file.size > MAX_SOURCE) { setError(t("err.fileTooLarge")); return; }
+    const src = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+      openCrop(canvas, src);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(src);
+      setError(t("add.imageOpenFail"));
+    };
+    img.src = src;
+  }
+
+  function closeCrop() {
+    if (cropSrc) URL.revokeObjectURL(cropSrc);
+    setCropSrc(null);
+    setSelRect(null);
+    setDragStart(null);
+  }
+
+  // 선택 영역(없으면 전체)을 JPEG 파일로 만들어 미리보기에 넣기
+  function finishCrop(rect: SelRect | null) {
+    const canvas = cropCanvasRef.current;
+    const box = cropBoxRef.current;
+    if (!canvas || !box) return;
+    const sx = canvas.width / box.clientWidth;
+    const sy = canvas.height / box.clientHeight;
+    const r = rect ?? { x: 0, y: 0, w: box.clientWidth, h: box.clientHeight };
+
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(r.w * sx));
+    out.height = Math.max(1, Math.round(r.h * sy));
+    const ctx = out.getContext("2d")!;
+    ctx.fillStyle = "#fff"; // 투명 PNG → JPEG 변환 시 검은 배경 방지
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(canvas, r.x * sx, r.y * sy, r.w * sx, r.h * sy, 0, 0, out.width, out.height);
+
+    out.toBlob((blob) => {
+      if (!blob) { setError(t("add.imageOpenFail")); return; }
+      if (blob.size > MAX_UPLOAD) { setError(t("err.fileTooLarge")); return; }
+      const file = new File([blob], "item.jpg", { type: "image/jpeg" });
+      if (filePreview) URL.revokeObjectURL(filePreview);
+      setPickedFile(file);
+      setFilePreview(URL.createObjectURL(file));
+      closeCrop();
+    }, "image/jpeg", 0.92);
+  }
+
+  // 마우스·손가락 공용 드래그 선택 (Pointer Events)
+  function pointFrom(e: React.PointerEvent<HTMLDivElement>) {
+    const b = e.currentTarget.getBoundingClientRect();
+    return {
+      x: Math.min(Math.max(e.clientX - b.left, 0), b.width),
+      y: Math.min(Math.max(e.clientY - b.top, 0), b.height),
+    };
+  }
+
+  function onCropPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragStart(pointFrom(e));
+    setSelRect(null);
+  }
+
+  function onCropPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!dragStart) return;
+    const p = pointFrom(e);
+    setSelRect({
+      x: Math.min(p.x, dragStart.x),
+      y: Math.min(p.y, dragStart.y),
+      w: Math.abs(p.x - dragStart.x),
+      h: Math.abs(p.y - dragStart.y),
+    });
+  }
+
+  function onCropPointerUp() {
+    setDragStart(null);
+    if (selRect && (selRect.w < MIN_SEL || selRect.h < MIN_SEL)) setSelRect(null);
+  }
+
+  // ── PC 화면 캡처: getDisplayMedia → 자르기 화면 ──
   async function handleScreenCapture() {
     if (!navigator.mediaDevices?.getDisplayMedia) {
       setError(t("add.captureUnsupported"));
@@ -98,7 +240,7 @@ export default function AddPage() {
     try {
       // Chrome은 탭/창 공유 시 기본적으로 그 화면으로 이동함 → CaptureController로 PICK FIT에 머물게 함
       const controller =
-        typeof window !== "undefined" && "CaptureController" in window
+        "CaptureController" in window
           ? new (window as unknown as { CaptureController: new () => { setFocusBehavior(b: string): void } }).CaptureController()
           : undefined;
       const stream = await navigator.mediaDevices.getDisplayMedia({
@@ -119,13 +261,9 @@ export default function AddPage() {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       canvas.getContext("2d")!.drawImage(video, 0, 0);
-      stream.getTracks().forEach((t) => t.stop());
-      captureCanvasRef.current = canvas;
+      stream.getTracks().forEach((tr) => tr.stop());
       canvas.toBlob((blob) => {
-        if (!blob) return;
-        if (captureScreen) URL.revokeObjectURL(captureScreen);
-        setCaptureScreen(URL.createObjectURL(blob));
-        setSelRect(null);
+        if (blob) openCrop(canvas, URL.createObjectURL(blob));
       }, "image/png");
     } catch (e) {
       if (e instanceof Error && e.name !== "NotAllowedError") {
@@ -134,75 +272,10 @@ export default function AddPage() {
     }
   }
 
-  function closeCaptureOverlay() {
-    if (captureScreen) URL.revokeObjectURL(captureScreen);
-    setCaptureScreen(null);
-    setSelRect(null);
-    setSelStart(null);
-    setIsSelecting(false);
-  }
-
-  // 드래그 선택
-  function onOverlayMouseDown(e: React.MouseEvent<HTMLDivElement>) {
-    e.preventDefault();
-    const rect = e.currentTarget.getBoundingClientRect();
-    setSelStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-    setSelRect(null);
-    setIsSelecting(true);
-  }
-
-  function onOverlayMouseMove(e: React.MouseEvent<HTMLDivElement>) {
-    if (!isSelecting || !selStart) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const cx = e.clientX - rect.left;
-    const cy = e.clientY - rect.top;
-    setSelRect({
-      x: Math.min(cx, selStart.x),
-      y: Math.min(cy, selStart.y),
-      w: Math.abs(cx - selStart.x),
-      h: Math.abs(cy - selStart.y),
-    });
-  }
-
-  function onOverlayMouseUp() {
-    if (!isSelecting) return;
-    setIsSelecting(false);
-    if (!selRect || selRect.w < 10 || selRect.h < 10) return;
-
-    const canvas = captureCanvasRef.current;
-    const overlay = overlayRef.current;
-    if (!canvas || !overlay) return;
-
-    const scaleX = canvas.width / overlay.clientWidth;
-    const scaleY = canvas.height / overlay.clientHeight;
-
-    const crop = document.createElement("canvas");
-    crop.width = Math.round(selRect.w * scaleX);
-    crop.height = Math.round(selRect.h * scaleY);
-    crop.getContext("2d")!.drawImage(
-      canvas,
-      selRect.x * scaleX, selRect.y * scaleY,
-      selRect.w * scaleX, selRect.h * scaleY,
-      0, 0, crop.width, crop.height
-    );
-
-    crop.toBlob((blob) => {
-      if (!blob) return;
-      const file = new File([blob], "capture.png", { type: "image/png" });
-      setError("");
-      setPastedFile(file);
-      setFilePreview(URL.createObjectURL(file));
-      closeCaptureOverlay();
-    }, "image/png");
-  }
-
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { setError(t("err.fileTooLarge")); return; }
-    setError("");
-    setPastedFile(null);
-    setFilePreview(URL.createObjectURL(file));
+    e.target.value = ""; // 같은 사진을 다시 골라도 동작하게
+    if (file) openCropFromFile(file);
   }
 
   function submitUrl(destination: "fit" | "wardrobe") {
@@ -220,10 +293,9 @@ export default function AddPage() {
   }
 
   function submitUpload(destination: "fit" | "wardrobe") {
-    const file = pastedFile ?? fileRef.current?.files?.[0];
-    if (!file) { setError(t("err.chooseFile")); return; }
+    if (!pickedFile) { setError(t("err.chooseFile")); return; }
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", pickedFile);
     fd.append("category", category);
     fd.append("destination", destination);
     startTransition(async () => {
@@ -234,46 +306,69 @@ export default function AddPage() {
 
   return (
     <>
-      {/* ── 화면 캡쳐 오버레이 ── */}
-      {captureScreen && (
-        <div
-          ref={overlayRef}
-          className="fixed inset-0 z-50 cursor-crosshair select-none"
-          style={{ backgroundImage: `url(${captureScreen})`, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" }}
-          onMouseDown={onOverlayMouseDown}
-          onMouseMove={onOverlayMouseMove}
-          onMouseUp={onOverlayMouseUp}
-          onMouseLeave={onOverlayMouseUp}
-        >
-          {/* 선택 전 전체 딤 */}
-          {!selRect && <div className="absolute inset-0 bg-black/40 pointer-events-none" />}
+      {/* 모든 탭에서 쓰는 숨은 파일 선택 (링크 실패 → 스크린샷 선택에도 사용) */}
+      <input ref={fileRef} type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
 
-          {/* 안내 문구 */}
-          {!isSelecting && !selRect && (
-            <div className="absolute top-6 left-1/2 -translate-x-1/2 bg-black/75 text-white text-sm px-5 py-3 rounded-2xl text-center pointer-events-none shadow-xl">
-              <p className="font-semibold">{t("add.overlayTitle")}</p>
+      {/* ── 자르기 화면 ── */}
+      {cropSrc && (
+        <div className="fixed inset-0 z-50 bg-black flex flex-col select-none">
+          <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3 text-white shrink-0">
+            <div className="min-w-0">
+              <p className="font-semibold text-sm">{isMobile ? t("add.cropHintTouch") : t("add.overlayTitle")}</p>
               <p className="text-xs text-white/60 mt-0.5">{t("add.overlaySub")}</p>
             </div>
-          )}
+            <button
+              onClick={closeCrop}
+              className="shrink-0 bg-white/15 hover:bg-white/25 text-sm px-4 py-2 rounded-xl font-medium"
+            >
+              {t("common.cancel")}
+            </button>
+          </div>
 
-          {/* 선택 영역 주변 딤 + 선택 사각형 */}
-          {selRect && (
-            <>
-              <div className="absolute bg-black/50 pointer-events-none" style={{ left: 0, top: 0, right: 0, height: selRect.y }} />
-              <div className="absolute bg-black/50 pointer-events-none" style={{ left: 0, top: selRect.y + selRect.h, right: 0, bottom: 0 }} />
-              <div className="absolute bg-black/50 pointer-events-none" style={{ left: 0, top: selRect.y, width: selRect.x, height: selRect.h }} />
-              <div className="absolute bg-black/50 pointer-events-none" style={{ left: selRect.x + selRect.w, top: selRect.y, right: 0, height: selRect.h }} />
-              <div className="absolute border-2 border-white pointer-events-none shadow-lg" style={{ left: selRect.x, top: selRect.y, width: selRect.w, height: selRect.h }} />
-            </>
-          )}
+          <div className="flex-1 min-h-0 flex items-center justify-center px-3">
+            <div
+              ref={cropBoxRef}
+              className="relative touch-none cursor-crosshair"
+              onPointerDown={onCropPointerDown}
+              onPointerMove={onCropPointerMove}
+              onPointerUp={onCropPointerUp}
+              onPointerCancel={onCropPointerUp}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={cropSrc}
+                alt=""
+                draggable={false}
+                className="block max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-10rem)] object-contain pointer-events-none"
+              />
+              {!selRect && <div className="absolute inset-0 bg-black/30 pointer-events-none" />}
+              {selRect && (
+                <>
+                  <div className="absolute bg-black/55 pointer-events-none" style={{ left: 0, top: 0, right: 0, height: selRect.y }} />
+                  <div className="absolute bg-black/55 pointer-events-none" style={{ left: 0, top: selRect.y + selRect.h, right: 0, bottom: 0 }} />
+                  <div className="absolute bg-black/55 pointer-events-none" style={{ left: 0, top: selRect.y, width: selRect.x, height: selRect.h }} />
+                  <div className="absolute bg-black/55 pointer-events-none" style={{ left: selRect.x + selRect.w, top: selRect.y, right: 0, height: selRect.h }} />
+                  <div className="absolute border-2 border-white pointer-events-none shadow-lg" style={{ left: selRect.x, top: selRect.y, width: selRect.w, height: selRect.h }} />
+                </>
+              )}
+            </div>
+          </div>
 
-          {/* 취소 버튼 */}
-          <button
-            className="absolute top-4 right-4 bg-white/90 hover:bg-white text-gray-800 text-sm px-4 py-2 rounded-xl font-medium shadow-lg transition"
-            onClick={(e) => { e.stopPropagation(); closeCaptureOverlay(); }}
-          >
-            {t("common.cancel")}
-          </button>
+          <div className="flex gap-3 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shrink-0">
+            <button
+              onClick={() => finishCrop(null)}
+              className="flex-1 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-sm font-semibold"
+            >
+              {t("add.useWhole")}
+            </button>
+            <button
+              onClick={() => finishCrop(selRect)}
+              disabled={!selRect || !!dragStart}
+              className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-semibold disabled:opacity-40"
+            >
+              {t("add.useSelection")}
+            </button>
+          </div>
         </div>
       )}
 
@@ -294,7 +389,7 @@ export default function AddPage() {
           {(["upload", "url"] as Tab[]).map((tb) => (
             <button
               key={tb}
-              onClick={() => { setTab(tb); setError(""); setPreview(null); setShowFallback(false); setFilePreview(null); setPastedFile(null); }}
+              onClick={() => { setTab(tb); setError(""); setPreview(null); setShowFallback(false); setFilePreview(null); setPickedFile(null); }}
               className={`flex-1 py-2 text-sm font-medium rounded-lg transition ${
                 tab === tb ? "bg-white text-violet-600 shadow-sm" : "text-gray-500 hover:text-gray-700"
               }`}
@@ -309,38 +404,49 @@ export default function AddPage() {
           <div className="space-y-4">
             <div className="flex gap-2">
               <input
-                type="url"
+                type="text"
+                inputMode="url"
                 value={url}
                 onChange={(e) => { setUrl(e.target.value); setPreview(null); setShowFallback(false); }}
+                onPaste={onUrlPaste}
                 onKeyDown={(e) => e.key === "Enter" && handleParse()}
                 placeholder={t("add.urlPh")}
-                className="flex-1 px-4 py-3 rounded-xl border border-gray-200 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-transparent"
+                className="flex-1 min-w-0 px-4 py-3 rounded-xl border border-gray-200 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-transparent"
               />
-              <button
-                onClick={handleParse}
-                disabled={isParsing || !url.trim()}
-                className="px-4 py-3 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-medium rounded-xl disabled:opacity-50 whitespace-nowrap"
-              >
-                {isParsing ? t("add.parsing") : t("add.fetch")}
-              </button>
+              {isMobile && !url.trim() ? (
+                <button
+                  onClick={pasteFromClipboard}
+                  className="px-4 py-3 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-medium rounded-xl whitespace-nowrap"
+                >
+                  📋 {t("add.paste")}
+                </button>
+              ) : (
+                <button
+                  onClick={() => handleParse()}
+                  disabled={isParsing || !url.trim()}
+                  className="px-4 py-3 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-medium rounded-xl disabled:opacity-50 whitespace-nowrap"
+                >
+                  {isParsing ? t("add.parsing") : t("add.fetch")}
+                </button>
+              )}
             </div>
 
             <p className="text-xs text-gray-400 text-center">
-              {t("add.urlNote")}
+              {isMobile ? t("add.urlNoteMobile") : t("add.urlNote")}
             </p>
 
             {showFallback && (
               <div className="rounded-2xl border border-orange-100 bg-orange-50 p-4 space-y-3">
                 <button
                   type="button"
-                  onClick={switchToCapture}
+                  onClick={switchToImage}
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-semibold flex items-center justify-center gap-2"
                 >
-                  <span>✂️</span>
-                  <span>{t("add.captureFallback")}</span>
+                  <span>{canCapture ? "✂️" : "📱"}</span>
+                  <span>{canCapture ? t("add.captureFallback") : t("add.shotTitle")}</span>
                 </button>
                 <p className="text-xs text-orange-600 text-center">
-                  {t("add.tipPre")}<b>{t("add.tipBold")}</b>{t("add.tipPost")}
+                  {isMobile ? t("add.tipPreMobile") : t("add.tipPre")}<b>{t("add.tipBold")}</b>{t("add.tipPost")}
                 </p>
               </div>
             )}
@@ -376,47 +482,59 @@ export default function AddPage() {
           </div>
         )}
 
-        {/* 업로드 탭 */}
+        {/* 사진·캡처 탭 */}
         {tab === "upload" && (
           <div className="space-y-3">
-            {/* 화면 캡쳐 버튼 (가장 확실한 방법 → 맨 위) */}
+            {canCapture && (
+              <>
+                {/* PC: 화면 캡처 (가장 확실한 방법 → 맨 위) */}
+                <button
+                  type="button"
+                  onClick={handleScreenCapture}
+                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-md transition"
+                >
+                  <span>✂️</span>
+                  <span>{t("add.capture")}</span>
+                </button>
+                <p className="text-xs text-gray-400 text-center">{t("add.captureHint")}</p>
+              </>
+            )}
+
+            {isMobile && !filePreview && (
+              // 휴대폰: 스크린샷 → 선택 → 자르기 안내
+              <div className="rounded-2xl bg-violet-50 border border-violet-100 p-4">
+                <p className="text-sm font-bold text-violet-700 mb-3">📱 {t("add.shotTitle")}</p>
+                <ol className="space-y-2">
+                  {([t("add.shotStep1"), t("add.shotStep2"), t("add.shotStep3")] as const).map((s, i) => (
+                    <li key={i} className="flex items-center gap-2.5 text-sm text-gray-700">
+                      <span className="w-5 h-5 shrink-0 rounded-full bg-violet-600 text-white text-[11px] font-bold flex items-center justify-center">
+                        {i + 1}
+                      </span>
+                      {s}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
             <button
               type="button"
-              onClick={handleScreenCapture}
-              className="w-full py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-md transition"
+              onClick={() => fileRef.current?.click()}
+              className={`w-full rounded-2xl border-2 border-dashed flex flex-col items-center justify-center transition min-h-48 ${
+                filePreview ? "border-violet-300 bg-violet-50" : "border-gray-200 hover:border-violet-300 hover:bg-violet-50"
+              }`}
             >
-              <span>✂️</span>
-              <span>{t("add.capture")}</span>
+              {filePreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={filePreview} alt={t("alt.preview")} className="max-h-64 object-contain rounded-xl" />
+              ) : (
+                <div className="text-center py-10">
+                  <p className="text-3xl mb-2">{isMobile ? "🖼️" : "📷"}</p>
+                  <p className="text-sm font-medium text-gray-600">{isMobile ? t("add.pickShot") : t("add.pickFile")}</p>
+                  <p className="text-xs text-gray-400 mt-1">{t("add.fileFormats")}</p>
+                </div>
+              )}
             </button>
-            <p className="text-xs text-gray-400 text-center">
-              {t("add.captureHint")}
-            </p>
-
-            <label className="block cursor-pointer">
-              <div
-                className={`rounded-2xl border-2 border-dashed flex flex-col items-center justify-center transition min-h-48 ${
-                  filePreview ? "border-violet-300 bg-violet-50" : "border-gray-200 hover:border-violet-300 hover:bg-violet-50"
-                }`}
-              >
-                {filePreview ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={filePreview} alt={t("alt.preview")} className="max-h-64 object-contain rounded-xl" />
-                ) : (
-                  <div className="text-center py-10">
-                    <p className="text-3xl mb-2">📷</p>
-                    <p className="text-sm font-medium text-gray-600">{t("add.pickFile")}</p>
-                    <p className="text-xs text-gray-400 mt-1">{t("add.fileFormats")}</p>
-                  </div>
-                )}
-              </div>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-            </label>
           </div>
         )}
 

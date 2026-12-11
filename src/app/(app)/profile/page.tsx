@@ -31,33 +31,17 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 export default async function ProfilePage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const { t } = await getT();
-
-  const { data: profile } = await supabase
-    .from("users")
-    .select("plan, created_at")
-    .eq("id", user!.id)
-    .single();
-
-  const { count: garmentCount } = await supabase
-    .from("garments")
-    .select("*", { count: "exact", head: true })
-    .eq("user_id", user!.id);
-
-  const { count: doneCount } = await supabase
-    .from("try_ons")
-    .select("*", { count: "exact", head: true })
-    .eq("user_id", user!.id)
-    .in("status", ["done", "expired"]);
-
-  const fit = await getFitStatus(user!.id);
+  // 서로 의존하지 않는 조회는 동시에 실행 (순서대로 기다리면 왕복 시간만큼 느려짐)
+  const [{ t }, { data: profile }, { count: garmentCount }, { count: doneCount }, fit, { count: invitedCount }] =
+    await Promise.all([
+      getT(),
+      supabase.from("users").select("plan, created_at").eq("id", user!.id).single(),
+      supabase.from("garments").select("*", { count: "exact", head: true }).eq("user_id", user!.id),
+      supabase.from("try_ons").select("*", { count: "exact", head: true }).eq("user_id", user!.id).in("status", ["done", "expired"]),
+      getFitStatus(user!.id),
+      supabase.from("referrals").select("*", { count: "exact", head: true }).eq("referrer_id", user!.id).eq("status", "completed"),
+    ]);
   const inviteCode = fit.invite_code ?? (await getInviteCode(user!.id));
-
-  const { count: invitedCount } = await supabase
-    .from("referrals")
-    .select("*", { count: "exact", head: true })
-    .eq("referrer_id", user!.id)
-    .eq("status", "completed");
 
   const plan = profile?.plan && PLAN_INFO[profile.plan] ? profile.plan : "free";
   const planInfo = PLAN_INFO[plan];

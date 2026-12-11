@@ -9,16 +9,18 @@ import { signUrls } from "@/lib/storage";
 export default async function HomePage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const fit = await getFitStatus(user!.id);
-  const { t } = await getT();
-
-  const { data: rawTryOns } = await supabase
-    .from("try_ons")
-    .select("id, result_url, status, created_at, garments(image_url, shop_name)")
-    .eq("user_id", user!.id)
-    .eq("status", "done")
-    .order("created_at", { ascending: false })
-    .limit(6);
+  // 서로 의존하지 않는 조회는 동시에 실행
+  const [fit, { t }, { data: rawTryOns }] = await Promise.all([
+    getFitStatus(user!.id),
+    getT(),
+    supabase
+      .from("try_ons")
+      .select("id, result_url, status, created_at, garments(image_url, shop_name)")
+      .eq("user_id", user!.id)
+      .eq("status", "done")
+      .order("created_at", { ascending: false })
+      .limit(6),
+  ]);
   const signed = await signUrls((rawTryOns ?? []).map((r) => r.result_url), user!.id);
   const tryOns = rawTryOns?.map((r, i) => ({ ...r, result_url: signed[i] }));
 
