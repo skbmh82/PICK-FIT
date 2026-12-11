@@ -177,6 +177,9 @@ const ko = {
   "wardrobe.empty": "아직 등록된 아이템이 없어요",
   "wardrobe.add": "아이템 추가하기",
   "wardrobe.confirmDelete": "이 아이템을 삭제할까요?",
+  "wardrobe.edit": "아이템 설정",
+  "wardrobe.changeCategory": "카테고리 변경",
+  "wardrobe.delete": "삭제하기",
 
   // 피팅 기록
   "history.title": "피팅 기록",
@@ -205,6 +208,8 @@ const ko = {
   "add.pickFile": "또는 사진 파일 선택",
   "add.fileFormats": "사진을 고른 뒤 옷 부분만 자를 수 있어요",
   "add.category": "카테고리",
+  "add.pickCategory": "상의·하의 등 카테고리를 골라 주세요",
+  "add.categoryHint": "맞게 골라야 AI가 제자리에 입혀요",
   "add.saving": "저장 중...",
   "add.saveCloset": "옷장에 저장",
   "add.tryNow": "👗 바로 피팅",
@@ -483,6 +488,9 @@ const en: Record<MessageKey, string> = {
   "wardrobe.empty": "Your closet is empty",
   "wardrobe.add": "Add an item",
   "wardrobe.confirmDelete": "Delete this item?",
+  "wardrobe.edit": "Item settings",
+  "wardrobe.changeCategory": "Change category",
+  "wardrobe.delete": "Delete",
 
   "history.title": "My Fits",
   "history.empty": "No try-ons yet",
@@ -509,6 +517,8 @@ const en: Record<MessageKey, string> = {
   "add.pickFile": "Or choose a photo file",
   "add.fileFormats": "After choosing, you can crop just the item",
   "add.category": "Category",
+  "add.pickCategory": "Please choose a category (top, bottom, etc.)",
+  "add.categoryHint": "The right category lets the AI put it in the right place",
   "add.saving": "Saving...",
   "add.saveCloset": "Save to closet",
   "add.tryNow": "👗 Try on now",

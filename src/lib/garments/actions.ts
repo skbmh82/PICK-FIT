@@ -23,6 +23,27 @@ export async function deleteGarment(garmentId: string) {
   revalidatePath("/wardrobe");
 }
 
+const CATEGORIES = ["top", "bottom", "dress", "outer", "etc"];
+
+// 옷장에서 카테고리 변경 (잘못 저장된 하의·상의 바로잡기)
+export async function updateGarmentCategory(garmentId: string, category: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { t } = await getT();
+  if (!user) return { error: t("err.login") };
+  if (!CATEGORIES.includes(category)) return { error: t("err.saveItem") };
+
+  // garments에는 UPDATE RLS 정책이 없음 → 서버에서 본인 소유 확인 후 관리자 권한으로 변경
+  const { supabaseAdmin } = await import("@/lib/supabase/admin");
+  const { error } = await supabaseAdmin
+    .from("garments")
+    .update({ category })
+    .eq("id", garmentId)
+    .eq("user_id", user.id);
+  if (error) return { error: t("err.saveItem") };
+  revalidatePath("/wardrobe");
+}
+
 // destination: "fit" → 피팅 바로 시작 | "wardrobe" → 옷장에 저장
 export async function addGarmentByUrl(formData: FormData) {
   const supabase = await createClient();
@@ -42,8 +63,9 @@ export async function addGarmentByUrl(formData: FormData) {
     return { error: t("err.saveItem") };
   }
   const shopName = formData.get("shopName") as string;
-  const category = (formData.get("category") as string) || "etc";
+  const category = formData.get("category") as string;
   const destination = (formData.get("destination") as string) || "fit";
+  if (!CATEGORIES.includes(category)) return { error: t("add.pickCategory") };
 
   const { data, error } = await supabase
     .from("garments")
@@ -63,8 +85,9 @@ export async function addGarmentByUpload(formData: FormData) {
   if (!user) redirect("/login");
 
   const file = formData.get("file") as File;
-  const category = (formData.get("category") as string) || "etc";
+  const category = formData.get("category") as string;
   const destination = (formData.get("destination") as string) || "fit";
+  if (!CATEGORIES.includes(category)) return { error: t("add.pickCategory") };
 
   if (!file || file.size === 0) return { error: t("err.chooseFile") };
   if (file.size > 10 * 1024 * 1024) return { error: t("err.fileTooLarge") };

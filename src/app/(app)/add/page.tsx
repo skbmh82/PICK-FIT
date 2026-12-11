@@ -48,7 +48,7 @@ export default function AddPage() {
   const [tab, setTab] = useState<Tab>("upload");
   const [url, setUrl] = useState("");
   const [preview, setPreview] = useState<{ imageUrl: string; title: string; shopName: string } | null>(null);
-  const [category, setCategory] = useState("top");
+  const [category, setCategory] = useState<string | null>(null); // 기본값 없음 → 꼭 고르게
   const [error, setError] = useState("");
   const [isParsing, setIsParsing] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -299,6 +299,7 @@ export default function AddPage() {
 
   function submitUrl(destination: "fit" | "wardrobe") {
     if (!preview) return;
+    if (!category) { setError(t("add.pickCategory")); return; }
     const fd = new FormData();
     fd.append("imageUrl", preview.imageUrl);
     fd.append("sourceUrl", url);
@@ -313,6 +314,7 @@ export default function AddPage() {
 
   function submitUpload(destination: "fit" | "wardrobe") {
     if (!pickedFile) { setError(t("err.chooseFile")); return; }
+    if (!category) { setError(t("add.pickCategory")); return; }
     const fd = new FormData();
     fd.append("file", pickedFile);
     fd.append("category", category);
@@ -568,7 +570,12 @@ export default function AddPage() {
         {/* 카테고리 */}
         {(preview || filePreview) && (
           <div className="mt-6">
-            <p className="text-sm font-medium text-gray-700 mb-2">{t("add.category")}</p>
+            <p className="text-sm font-medium text-gray-700">
+              {t("add.category")} <span className="text-fuchsia-600">*</span>
+            </p>
+            <p className={`text-xs mb-2 ${category ? "text-gray-400" : "text-fuchsia-600 font-medium"}`}>
+              {category ? t("add.categoryHint") : t("add.pickCategory")}
+            </p>
             <div className="flex gap-2 flex-wrap">
               {CATEGORIES.map((value) => (
                 <button
@@ -597,14 +604,14 @@ export default function AddPage() {
           <div className="mt-6 flex gap-3">
             <button
               onClick={() => tab === "url" ? submitUrl("wardrobe") : submitUpload("wardrobe")}
-              disabled={isPending}
+              disabled={isPending || !category}
               className="flex-1 py-4 border-2 border-violet-300 text-violet-600 font-semibold rounded-2xl disabled:opacity-50 transition text-base"
             >
               {isPending ? t("add.saving") : t("add.saveCloset")}
             </button>
             <button
               onClick={() => tab === "url" ? submitUrl("fit") : submitUpload("fit")}
-              disabled={isPending}
+              disabled={isPending || !category}
               className="flex-1 py-4 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-semibold rounded-2xl disabled:opacity-50 transition shadow-md text-base"
             >
               {isPending ? t("add.saving") : t("add.tryNow")}
