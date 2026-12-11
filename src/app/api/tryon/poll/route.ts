@@ -1,5 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { failTryOn, completeReferral } from "@/lib/rewards/server";
+import { getT } from "@/lib/i18n/server";
+import { signUrl, storageUrl } from "@/lib/storage";
 import Replicate from "replicate";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -18,6 +21,7 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { t } = await getT();
 
   // 본인 피팅이고 해당 예측이 연결된 경우만 처리
   const { data: tryOn } = await supabase
@@ -32,7 +36,7 @@ export async function GET(request: NextRequest) {
   }
   // 이미 완료 → 다시 다운로드/업로드하지 않음
   if (tryOn.status === "done" && tryOn.result_url) {
-    return NextResponse.json({ status: "done", resultUrl: tryOn.result_url });
+    return NextResponse.json({ status: "done", resultUrl: await signUrl(tryOn.result_url, user.id) });
   }
 
   let prediction;
@@ -41,8 +45,8 @@ export async function GET(request: NextRequest) {
   } catch (e) {
     // 예측 조회 불가(만료 등) → 무한 폴링 대신 실패 처리
     console.error("[poll] prediction get failed:", e);
-    await supabaseAdmin.from("try_ons").update({ status: "failed" }).eq("id", tryOnId).eq("user_id", user.id);
-    return NextResponse.json({ status: "failed", error: "피팅 결과를 가져오지 못했습니다." });
+    await failTryOn(user.id, tryOnId);
+    return NextResponse.json({ status: "failed", error: t("tryon.fetchFailed") });
   }
 
   if (prediction.status === "succeeded") {
@@ -60,9 +64,7 @@ export async function GET(request: NextRequest) {
           .from("garments")
           .upload(path, buffer, { contentType: "image/jpeg", upsert: true });
         if (!uploadErr) {
-          const { data: { publicUrl } } = supabaseAdmin.storage
-            .from("garments").getPublicUrl(path);
-          resultUrl = publicUrl;
+          resultUrl = storageUrl(path);
         } else {
           console.error("[poll] Storage upload failed:", uploadErr.message);
         }
@@ -78,13 +80,14 @@ export async function GET(request: NextRequest) {
       .eq("user_id", user.id);
 
     if (updateError) console.error("[poll] DB update failed:", updateError.message);
+    else await completeReferral(user.id); // 초대받은 사람의 첫 피팅 완료 → 초대 완료 처리 (대상 아니면 무시)
 
-    return NextResponse.json({ status: "done", resultUrl });
+    return NextResponse.json({ status: "done", resultUrl: await signUrl(resultUrl, user.id) });
   }
 
   if (prediction.status === "failed" || prediction.status === "canceled") {
-    await supabaseAdmin.from("try_ons").update({ status: "failed" }).eq("id", tryOnId).eq("user_id", user.id);
-    return NextResponse.json({ status: "failed", error: prediction.error ?? "예측 실패" });
+    await failTryOn(user.id, tryOnId);
+    return NextResponse.json({ status: "failed", error: prediction.error ?? t("tryon.aiFailed") });
   }
 
   // starting | processing

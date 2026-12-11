@@ -1,35 +1,53 @@
 "use client";
 
 import { startTryOn } from "@/lib/tryon/actions";
+import { getMyFitStatus, type MyFitStatus } from "@/lib/rewards/actions";
+import { PASS_LABELS, CURRENT_PASS_KIND } from "@/lib/rewards/config";
+import { useT } from "@/lib/i18n/client";
 import { useSearchParams, useRouter } from "next/navigation";
-import { useRef, useState, useTransition, Suspense } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, useTransition, Suspense } from "react";
 
 function FittingNewInner() {
   const params = useSearchParams();
   const garmentId = params.get("garmentId") ?? "";
   const router = useRouter();
+  const { t } = useT();
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
+  const [status, setStatus] = useState<MyFitStatus | null>(null);
+
+  useEffect(() => {
+    getMyFitStatus().then(setStatus).catch(() => {});
+  }, []);
+
+  const soldOut = status ? status.global_left <= 0 : false;
+  const needFit = status ? status.free_left <= 0 : false;
+  const enoughFit = status ? status.balance >= status.fit_cost : false;
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { setError("파일 크기는 10MB 이하만 가능합니다."); return; }
+    if (file.size > 10 * 1024 * 1024) { setError(t("err.fileTooLarge")); return; }
     setError("");
     setPreview(URL.createObjectURL(file));
   }
 
   function handleSubmit() {
     const file = fileRef.current?.files?.[0];
-    if (!file) { setError("사진을 업로드해주세요."); return; }
+    if (!file) { setError(t("err.photoRequired")); return; }
     const fd = new FormData();
     fd.append("garmentId", garmentId);
     fd.append("file", file);
+    fd.append("useFit", needFit ? "true" : "false");
     startTransition(async () => {
       const result = await startTryOn(fd);
-      if (result?.error) setError(result.error);
+      if (result?.error) {
+        setError(result.error);
+        getMyFitStatus().then(setStatus).catch(() => {});
+      }
     });
   }
 
@@ -42,16 +60,16 @@ function FittingNewInner() {
             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
           </svg>
         </button>
-        <h1 className="text-lg font-bold text-gray-900">내 사진 업로드</h1>
+        <h1 className="text-lg font-bold text-gray-900">{t("fitnew.title")}</h1>
       </div>
 
       {/* 안내 */}
       <div className="bg-violet-50 rounded-2xl p-4 mb-6">
-        <p className="text-sm font-medium text-violet-700 mb-1">사진 촬영 팁</p>
+        <p className="text-sm font-medium text-violet-700 mb-1">{t("fitnew.tipsTitle")}</p>
         <ul className="text-xs text-violet-600 space-y-0.5 list-disc list-inside">
-          <li>전신이 나오는 사진이 가장 좋아요</li>
-          <li>밝은 곳에서 정면을 바라보고 촬영하세요</li>
-          <li>몸에 붙는 옷을 입은 사진을 사용하세요</li>
+          <li>{t("fitnew.tip1")}</li>
+          <li>{t("fitnew.tip2")}</li>
+          <li>{t("fitnew.tip3")}</li>
         </ul>
       </div>
 
@@ -64,12 +82,12 @@ function FittingNewInner() {
       >
         {preview ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview} alt="내 사진" className="max-h-80 object-contain rounded-xl" />
+          <img src={preview} alt={t("alt.myPhoto")} className="max-h-80 object-contain rounded-xl" />
         ) : (
           <div className="text-center py-12">
             <p className="text-4xl mb-3">🧍</p>
-            <p className="text-sm font-medium text-gray-600">전신 사진을 업로드하세요</p>
-            <p className="text-xs text-gray-400 mt-1">JPG, PNG · 최대 10MB</p>
+            <p className="text-sm font-medium text-gray-600">{t("fitnew.uploadPrompt")}</p>
+            <p className="text-xs text-gray-400 mt-1">{t("fitnew.formats")}</p>
           </div>
         )}
       </div>
@@ -82,17 +100,60 @@ function FittingNewInner() {
         className="hidden"
       />
 
+      {/* 오늘 남은 피팅 / FIT */}
+      {status && (
+        <div className="mb-4 flex items-center justify-between rounded-2xl border border-gray-100 bg-white px-4 py-3 text-sm">
+          <span className="text-gray-600">
+            {PASS_LABELS[CURRENT_PASS_KIND].emoji} {t(PASS_LABELS[CURRENT_PASS_KIND].name)}{" "}
+            {needFit ? (
+              <b className="text-gray-400">{t("pass.usedUp")}</b>
+            ) : (
+              <b className="text-violet-600">{status.free_left}{t("unit.left")}</b>
+            )}
+          </span>
+          <span className="text-gray-600">
+            💎 <b className="text-fuchsia-600">{status.balance}</b> FIT
+          </span>
+        </div>
+      )}
+
+      {status && needFit && !soldOut && (
+        <div className="mb-4 rounded-2xl bg-fuchsia-50 px-4 py-3 text-sm text-fuchsia-700">
+          {enoughFit ? (
+            <>{t("fitnew.needFitEnough", { cost: status.fit_cost })}</>
+          ) : (
+            <>
+              {t("fitnew.needFitShort", { cost: status.fit_cost })}{" "}
+              <Link href="/home" className="underline font-semibold">{t("fitnew.earnFit")}</Link>
+            </>
+          )}
+        </div>
+      )}
+
+      {soldOut && (
+        <div className="mb-4 rounded-2xl bg-gray-100 px-4 py-3 text-sm text-gray-600">
+          {t("tryon.soldOut")}
+        </div>
+      )}
+
       {error && (
         <p className="mb-4 text-sm text-red-500 bg-red-50 rounded-xl px-4 py-3">{error}</p>
       )}
 
       <button
         onClick={handleSubmit}
-        disabled={isPending || !preview}
+        disabled={isPending || !preview || soldOut || (needFit && !enoughFit)}
         className="w-full py-4 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-semibold rounded-2xl disabled:opacity-50 transition shadow-md text-base"
       >
-        {isPending ? "피팅 준비 중..." : "✨ 피팅 시작하기"}
+        {isPending
+          ? t("fitnew.pending")
+          : needFit && status
+            ? t("fitnew.useFit", { cost: status.fit_cost })
+            : t("fitnew.start")}
       </button>
+      {needFit && enoughFit && !soldOut && (
+        <p className="mt-2 text-center text-xs text-gray-400">{t("fitnew.refundNote")}</p>
+      )}
     </div>
   );
 }

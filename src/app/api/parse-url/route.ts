@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
+import { signUrl, storageUrl } from "@/lib/storage";
 
 function getShopName(host: string): string {
   const map: Record<string, string> = {
@@ -29,9 +32,7 @@ async function storeImage(buffer: ArrayBuffer, contentType: string): Promise<str
     .upload(path, buffer, { contentType, upsert: false });
 
   if (error) return null;
-
-  const { data: { publicUrl } } = supabaseAdmin.storage.from("garments").getPublicUrl(path);
-  return publicUrl;
+  return storageUrl(path);
 }
 
 // 외부 이미지를 Supabase Storage에 복사 → 영구 URL 반환
@@ -109,17 +110,22 @@ function extractTitle(html: string): string {
 }
 
 export async function POST(request: NextRequest) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const { url } = await request.json();
+  const { t } = await getT();
 
   if (!url || typeof url !== "string") {
-    return NextResponse.json({ error: "URL을 입력해주세요." }, { status: 400 });
+    return NextResponse.json({ error: t("err.urlRequired") }, { status: 400 });
   }
 
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
-    return NextResponse.json({ error: "올바른 URL 형식이 아닙니다." }, { status: 400 });
+    return NextResponse.json({ error: t("err.urlInvalid") }, { status: 400 });
   }
 
   const host = parsed.hostname;
@@ -151,21 +157,22 @@ export async function POST(request: NextRequest) {
     if (res.ok && contentType.startsWith("image/")) {
       const stored = await storeImage(await res.arrayBuffer(), contentType);
       if (!stored) {
-        return NextResponse.json({ error: "이미지를 저장하지 못했습니다. 화면 캡처로 가져와주세요." }, { status: 502 });
+        return NextResponse.json({ error: t("err.imageStore") }, { status: 502 });
       }
-      return NextResponse.json({ imageUrl: stored, title: "", shopName: getShopName(host), sourceUrl: url });
+      // 버킷이 비공개 → 미리보기·저장용으로 서명 URL 전달 (저장 시 표준 URL로 되돌림)
+      return NextResponse.json({ imageUrl: await signUrl(stored, user.id), title: "", shopName: getShopName(host), sourceUrl: url });
     }
 
     html = await res.text();
   } catch {
-    return NextResponse.json({ error: "페이지를 불러오지 못했습니다." }, { status: 502 });
+    return NextResponse.json({ error: t("err.pageLoad") }, { status: 502 });
   }
 
   const rawImage = extractImageUrl(html, host);
 
   if (!rawImage) {
     return NextResponse.json({
-      error: "이 쇼핑몰은 이미지 자동 인식이 안 돼요.",
+      error: t("err.shopUnsupported"),
     }, { status: 404 });
   }
 
@@ -177,7 +184,7 @@ export async function POST(request: NextRequest) {
   const title = extractTitle(html);
 
   return NextResponse.json({
-    imageUrl,
+    imageUrl: (await signUrl(imageUrl, user.id)) ?? imageUrl,
     title: title.trim(),
     shopName: getShopName(host),
     sourceUrl: url,

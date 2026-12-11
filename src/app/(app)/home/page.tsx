@@ -1,17 +1,26 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
+import CheckInCard from "@/components/CheckInCard";
+import { getFitStatus } from "@/lib/rewards/server";
+import { REWARDS, CURRENT_PASS_KIND } from "@/lib/rewards/config";
+import { getT } from "@/lib/i18n/server";
+import { signUrls } from "@/lib/storage";
 
 export default async function HomePage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+  const fit = await getFitStatus(user!.id);
+  const { t } = await getT();
 
-  const { data: tryOns } = await supabase
+  const { data: rawTryOns } = await supabase
     .from("try_ons")
     .select("id, result_url, status, created_at, garments(image_url, shop_name)")
     .eq("user_id", user!.id)
     .eq("status", "done")
     .order("created_at", { ascending: false })
     .limit(6);
+  const signed = await signUrls((rawTryOns ?? []).map((r) => r.result_url), user!.id);
+  const tryOns = rawTryOns?.map((r, i) => ({ ...r, result_url: signed[i] }));
 
   return (
     <div className="px-4 pt-6 pb-4">
@@ -37,14 +46,14 @@ export default async function HomePage() {
           <div className="relative z-10 flex items-center justify-between">
             <div>
               <p className="text-white/70 text-xs font-semibold tracking-widest uppercase mb-2">
-                AI 피팅룸, 픽핏 (PICK FIT)
+                {t("home.kicker")}
               </p>
               <p className="text-white text-2xl font-extrabold leading-tight tracking-tight">
-                픽!<br />
-                <span className="text-fuchsia-200">한 번에 핏!</span>
+                {t("home.line1")}<br />
+                <span className="text-fuchsia-200">{t("home.line2")}</span>
               </p>
               <div className="mt-4 inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-sm rounded-full px-3 py-1.5">
-                <span className="text-white text-xs font-semibold">지금 피팅 시작하기</span>
+                <span className="text-white text-xs font-semibold">{t("home.cta")}</span>
                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" strokeWidth={2.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                 </svg>
@@ -62,24 +71,38 @@ export default async function HomePage() {
         </div>
       </Link>
 
+      {/* 출석 체크 + FIT */}
+      <CheckInCard
+        balance={fit.balance}
+        streak={fit.streak}
+        checkedInToday={fit.checked_in_today}
+        passKind={CURRENT_PASS_KIND}
+        passLeft={fit.free_left}
+        passTotal={REWARDS.freeTryOnsPerDay}
+        fitCost={REWARDS.fitPerExtraTryOn}
+        daily={REWARDS.dailyCheckIn}
+        bonus7={REWARDS.streak7Bonus}
+        bonus14={REWARDS.streak14Bonus}
+      />
+
       {/* 최근 피팅 */}
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-base font-semibold text-gray-900">최근 피팅</h2>
+        <h2 className="text-base font-semibold text-gray-900">{t("home.recent")}</h2>
         <Link href="/fitting" className="text-xs text-violet-600 font-medium">
-          전체 보기
+          {t("common.seeAll")}
         </Link>
       </div>
 
       {!tryOns || tryOns.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-gray-200 p-10 text-center">
           <p className="text-3xl mb-2">👗</p>
-          <p className="text-sm text-gray-400 font-medium">아직 피팅 기록이 없어요</p>
-          <p className="text-xs text-gray-300 mt-1">아이템을 추가하고 입어봐요!</p>
+          <p className="text-sm text-gray-400 font-medium">{t("home.empty")}</p>
+          <p className="text-xs text-gray-300 mt-1">{t("home.emptySub")}</p>
           <Link
             href="/add"
             className="mt-4 inline-block px-5 py-2 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-medium"
           >
-            첫 피팅 시작하기
+            {t("common.firstTryOn")}
           </Link>
         </div>
       ) : (
@@ -88,12 +111,12 @@ export default async function HomePage() {
             <div key={item.id} className="rounded-xl overflow-hidden bg-white border border-gray-100 shadow-sm aspect-[3/4] relative">
               {item.result_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.result_url} alt="피팅 결과" className="w-full h-full object-cover" />
+                <img src={item.result_url} alt={t("alt.result")} className="w-full h-full object-cover" />
               ) : (
                 <div className="w-full h-full flex items-center justify-center bg-gray-50">
                   <div className="text-center">
                     <div className="w-6 h-6 border-2 border-violet-400 border-t-transparent rounded-full animate-spin mx-auto mb-1" />
-                    <p className="text-xs text-gray-400">처리 중</p>
+                    <p className="text-xs text-gray-400">{t("common.processing")}</p>
                   </div>
                 </div>
               )}

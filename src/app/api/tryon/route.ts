@@ -1,5 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { failTryOn } from "@/lib/rewards/server";
+import { getT } from "@/lib/i18n/server";
+import { signUrl, signUrls } from "@/lib/storage";
 import Replicate from "replicate";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -10,6 +13,7 @@ export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { t } = await getT();
 
   const { tryOnId, userImageUrl, garmentImageUrl } = await request.json();
 
@@ -20,14 +24,14 @@ export async function POST(request: NextRequest) {
     .eq("user_id", user.id)
     .single();
 
-  if (!tryOn) return NextResponse.json({ error: "피팅 기록을 찾을 수 없습니다." }, { status: 404 });
+  if (!tryOn) return NextResponse.json({ error: t("err.tryonNotFound") }, { status: 404 });
 
   // 중복 실행 방지: pending 상태일 때만 새 예측 생성 (새로고침·뒤로가기로 다시 열려도 과금 없음)
   if (tryOn.status === "done") {
-    return NextResponse.json({ status: "done", resultUrl: tryOn.result_url });
+    return NextResponse.json({ status: "done", resultUrl: await signUrl(tryOn.result_url, user.id) });
   }
   if (tryOn.status === "failed") {
-    return NextResponse.json({ error: "이전에 실패한 피팅입니다. 다시 시도해주세요." }, { status: 409 });
+    return NextResponse.json({ error: t("tryon.prevFailed") }, { status: 409 });
   }
   if (tryOn.status === "processing") {
     // 이미 실행 중 → 기존 예측을 이어서 폴링
@@ -35,12 +39,14 @@ export async function POST(request: NextRequest) {
     // 예측 ID가 아직 없음: 다른 요청이 생성 중이면 잠시 후 재요청, 3분 넘게 멈춰 있으면 실패 처리
     const stuck = Date.now() - new Date(tryOn.created_at).getTime() > 3 * 60 * 1000;
     if (!stuck) return NextResponse.json({ status: "starting" }, { status: 202 });
-    await supabaseAdmin.from("try_ons").update({ status: "failed" }).eq("id", tryOnId).eq("user_id", user.id);
-    return NextResponse.json({ error: "피팅이 중단되었습니다. 다시 시도해주세요." }, { status: 409 });
+    await failTryOn(user.id, tryOnId);
+    return NextResponse.json({ error: t("tryon.stuck") }, { status: 409 });
   }
 
-  if (!userImageUrl || !garmentImageUrl) {
-    return NextResponse.json({ error: "이미지 정보가 없습니다." }, { status: 400 });
+  // 버킷이 비공개 → AI가 받을 수 있게 새로 서명 (본인 파일이 아니면 null → 거부)
+  const [humanImg, garmImg] = await signUrls([userImageUrl, garmentImageUrl], user.id);
+  if (!humanImg || !garmImg) {
+    return NextResponse.json({ error: t("err.noImages") }, { status: 400 });
   }
 
   // pending → processing 원자적 전환: 동시에 두 요청이 와도 한 쪽만 통과
@@ -73,8 +79,8 @@ export async function POST(request: NextRequest) {
       const prediction = await replicate.predictions.create({
         version: "0513734a452173b8173e907e3a59d19a36266e55b48528559432bd21c7d7e985",
         input: {
-          human_img: userImageUrl,
-          garm_img: garmentImageUrl,
+          human_img: humanImg,
+          garm_img: garmImg,
           garment_des: idmCategory === "lower_body" ? "pants/skirt" : idmCategory === "dresses" ? "dress" : "top/jacket",
           category: idmCategory,
           is_checked: true,
@@ -95,10 +101,10 @@ export async function POST(request: NextRequest) {
         await new Promise((r) => setTimeout(r, wait));
         continue;
       }
-      await supabaseAdmin.from("try_ons").update({ status: "failed" }).eq("id", tryOnId).eq("user_id", user.id);
+      await failTryOn(user.id, tryOnId);
       return NextResponse.json({ error: msg }, { status: 500 });
     }
   }
-  await supabaseAdmin.from("try_ons").update({ status: "failed" }).eq("id", tryOnId).eq("user_id", user.id);
-  return NextResponse.json({ error: "최대 재시도 횟수 초과" }, { status: 500 });
+  await failTryOn(user.id, tryOnId);
+  return NextResponse.json({ error: t("tryon.busy") }, { status: 500 });
 }

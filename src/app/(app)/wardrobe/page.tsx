@@ -1,15 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import WardrobeGrid from "@/components/WardrobeGrid";
+import { getT } from "@/lib/i18n/server";
+import { signUrls } from "@/lib/storage";
 
-const CATEGORY_LABELS: Record<string, string> = {
-  all: "전체",
-  top: "상의",
-  bottom: "하의",
-  dress: "원피스",
-  outer: "아우터",
-  etc: "기타",
-};
+const CATEGORIES = ["all", "top", "bottom", "dress", "outer", "etc"] as const;
 
 export default async function WardrobePage({
   searchParams,
@@ -19,6 +14,7 @@ export default async function WardrobePage({
   const { category = "all", shop } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+  const { t } = await getT();
 
   let query = supabase
     .from("garments")
@@ -29,7 +25,9 @@ export default async function WardrobePage({
   if (category !== "all") query = query.eq("category", category);
   if (shop) query = query.eq("shop_name", shop);
 
-  const { data: garments } = await query;
+  const { data: rawGarments } = await query;
+  const signed = await signUrls((rawGarments ?? []).map((g) => g.image_url), user!.id);
+  const garments = rawGarments?.map((g, i) => ({ ...g, image_url: signed[i] ?? "" }));
 
   // 보유한 쇼핑몰 목록
   const { data: allGarments } = await supabase
@@ -42,11 +40,11 @@ export default async function WardrobePage({
 
   return (
     <div className="px-4 pt-6 pb-4">
-      <h1 className="text-xl font-bold text-gray-900 mb-5">내 옷장</h1>
+      <h1 className="text-xl font-bold text-gray-900 mb-5">{t("wardrobe.title")}</h1>
 
       {/* 카테고리 필터 */}
       <div className="flex gap-2 overflow-x-auto pb-2 mb-3 scrollbar-hide">
-        {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
+        {CATEGORIES.map((key) => (
           <Link
             key={key}
             href={`/wardrobe?category=${key}${shop ? `&shop=${shop}` : ""}`}
@@ -56,7 +54,7 @@ export default async function WardrobePage({
                 : "bg-white text-gray-600 border-gray-200 hover:border-violet-300"
             }`}
           >
-            {label}
+            {t(`cat.${key}` as const)}
           </Link>
         ))}
       </div>
@@ -70,7 +68,7 @@ export default async function WardrobePage({
               !shop ? "bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200" : "bg-white text-gray-500 border-gray-200"
             }`}
           >
-            전체 쇼핑몰
+            {t("wardrobe.allShops")}
           </Link>
           {shops.map((s) => (
             <Link
@@ -87,19 +85,19 @@ export default async function WardrobePage({
       )}
 
       {/* 아이템 수 */}
-      <p className="text-xs text-gray-400 mb-3">{garments?.length ?? 0}개의 아이템</p>
+      <p className="text-xs text-gray-400 mb-3">{t("wardrobe.count", { n: garments?.length ?? 0 })}</p>
 
 
       {/* 갤러리 */}
       {!garments || garments.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center mt-6">
           <p className="text-3xl mb-2">👚</p>
-          <p className="text-sm text-gray-400 font-medium">아직 등록된 아이템이 없어요</p>
+          <p className="text-sm text-gray-400 font-medium">{t("wardrobe.empty")}</p>
           <Link
             href="/add"
             className="mt-4 inline-block px-5 py-2 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-medium"
           >
-            아이템 추가하기
+            {t("wardrobe.add")}
           </Link>
         </div>
       ) : (

@@ -1,11 +1,14 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { listAll, removeFiles } from "@/lib/storage";
 import { NextRequest, NextResponse } from "next/server";
 
 // Vercel Cron: 매일 새벽 3시 실행 (vercel.json 참고)
 // Pro 플랜 유저는 보존, 무료/Basic 유저는 30일 후 삭제
 export async function GET(request: NextRequest) {
+  // CRON_SECRET이 비어 있으면 "Bearer undefined"로 통과되는 것을 막음
+  const secret = process.env.CRON_SECRET;
   const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!secret || authHeader !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -47,6 +50,23 @@ export async function GET(request: NextRequest) {
     deleted++;
   }
 
-  console.log(`[cleanup] ${deleted}개 이미지 삭제 완료`);
-  return NextResponse.json({ deleted, scanned: oldTryOns?.length ?? 0 });
+  // 사용자가 올린 전신 사진: 플랜과 관계없이 30일 후 삭제 (개인정보처리방침 고지 내용)
+  const personDeleted = await deleteOldPersonPhotos(cutoff);
+
+  console.log(`[cleanup] 결과 이미지 ${deleted}개, 전신 사진 ${personDeleted}개 삭제 완료`);
+  return NextResponse.json({ deleted, scanned: oldTryOns?.length ?? 0, personDeleted });
+}
+
+// 경로 구조: {userId}/person/{timestamp}.{ext}
+async function deleteOldPersonPhotos(cutoff: Date) {
+  let removed = 0;
+  const userFolders = (await listAll("")).filter((f) => f.id === null && f.name !== "parsed");
+  for (const folder of userFolders) {
+    const prefix = `${folder.name}/person`;
+    const old = (await listAll(prefix))
+      .filter((f) => f.id !== null && f.created_at && new Date(f.created_at) < cutoff)
+      .map((f) => `${prefix}/${f.name}`);
+    removed += await removeFiles(old);
+  }
+  return removed;
 }

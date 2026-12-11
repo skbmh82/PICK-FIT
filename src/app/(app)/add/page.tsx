@@ -3,17 +3,12 @@
 import { useState, useRef, useTransition, useEffect } from "react";
 import { addGarmentByUrl, addGarmentByUpload } from "@/lib/garments/actions";
 import { useRouter } from "next/navigation";
+import { useT } from "@/lib/i18n/client";
 
 type Tab = "url" | "upload";
 type SelRect = { x: number; y: number; w: number; h: number };
 
-const CATEGORIES = [
-  { value: "top",    label: "상의" },
-  { value: "bottom", label: "하의" },
-  { value: "dress",  label: "원피스" },
-  { value: "outer",  label: "아우터" },
-  { value: "etc",    label: "기타" },
-];
+const CATEGORIES = ["top", "bottom", "dress", "outer", "etc"] as const;
 
 export default function AddPage() {
   const [tab, setTab] = useState<Tab>("upload");
@@ -37,6 +32,7 @@ export default function AddPage() {
   const [selRect, setSelRect] = useState<SelRect | null>(null);
 
   const router = useRouter();
+  const { t } = useT();
 
   // Ctrl+V로 클립보드 이미지 붙여넣기 → 사진·캡처 탭으로 전환
   useEffect(() => {
@@ -45,7 +41,7 @@ export default function AddPage() {
       const file = item?.getAsFile();
       if (!file) return;
       e.preventDefault();
-      if (file.size > 10 * 1024 * 1024) { setError("파일 크기는 10MB 이하만 가능합니다."); return; }
+      if (file.size > 10 * 1024 * 1024) { setError(t("err.fileTooLarge")); return; }
       setTab("upload");
       setPreview(null);
       setError("");
@@ -54,6 +50,7 @@ export default function AddPage() {
     }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleParse() {
@@ -76,7 +73,7 @@ export default function AddPage() {
       }
       setPreview(data);
     } catch {
-      setError("네트워크 오류가 발생했습니다.");
+      setError(t("err.network"));
       setShowFallback(true);
     } finally {
       setIsParsing(false);
@@ -95,7 +92,7 @@ export default function AddPage() {
   // 화면 캡쳐: getDisplayMedia → 오버레이 표시
   async function handleScreenCapture() {
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      setError("이 브라우저는 화면 캡쳐를 지원하지 않습니다. Ctrl+V 붙여넣기를 이용해주세요.");
+      setError(t("add.captureUnsupported"));
       return;
     }
     try {
@@ -132,7 +129,7 @@ export default function AddPage() {
       }, "image/png");
     } catch (e) {
       if (e instanceof Error && e.name !== "NotAllowedError") {
-        setError("화면 캡쳐에 실패했습니다. Ctrl+V 붙여넣기를 이용해주세요.");
+        setError(t("add.captureFailed"));
       }
     }
   }
@@ -202,7 +199,7 @@ export default function AddPage() {
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { setError("파일 크기는 10MB 이하만 가능합니다."); return; }
+    if (file.size > 10 * 1024 * 1024) { setError(t("err.fileTooLarge")); return; }
     setError("");
     setPastedFile(null);
     setFilePreview(URL.createObjectURL(file));
@@ -224,7 +221,7 @@ export default function AddPage() {
 
   function submitUpload(destination: "fit" | "wardrobe") {
     const file = pastedFile ?? fileRef.current?.files?.[0];
-    if (!file) { setError("파일을 선택해주세요."); return; }
+    if (!file) { setError(t("err.chooseFile")); return; }
     const fd = new FormData();
     fd.append("file", file);
     fd.append("category", category);
@@ -254,8 +251,8 @@ export default function AddPage() {
           {/* 안내 문구 */}
           {!isSelecting && !selRect && (
             <div className="absolute top-6 left-1/2 -translate-x-1/2 bg-black/75 text-white text-sm px-5 py-3 rounded-2xl text-center pointer-events-none shadow-xl">
-              <p className="font-semibold">드래그해서 옷 부분을 선택하세요</p>
-              <p className="text-xs text-white/60 mt-0.5">선택한 영역만 캡쳐됩니다</p>
+              <p className="font-semibold">{t("add.overlayTitle")}</p>
+              <p className="text-xs text-white/60 mt-0.5">{t("add.overlaySub")}</p>
             </div>
           )}
 
@@ -275,7 +272,7 @@ export default function AddPage() {
             className="absolute top-4 right-4 bg-white/90 hover:bg-white text-gray-800 text-sm px-4 py-2 rounded-xl font-medium shadow-lg transition"
             onClick={(e) => { e.stopPropagation(); closeCaptureOverlay(); }}
           >
-            취소
+            {t("common.cancel")}
           </button>
         </div>
       )}
@@ -289,20 +286,20 @@ export default function AddPage() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
             </svg>
           </button>
-          <h1 className="text-lg font-bold text-gray-900">아이템 추가</h1>
+          <h1 className="text-lg font-bold text-gray-900">{t("add.title")}</h1>
         </div>
 
         {/* 탭 */}
         <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
-          {(["upload", "url"] as Tab[]).map((t) => (
+          {(["upload", "url"] as Tab[]).map((tb) => (
             <button
-              key={t}
-              onClick={() => { setTab(t); setError(""); setPreview(null); setShowFallback(false); setFilePreview(null); setPastedFile(null); }}
+              key={tb}
+              onClick={() => { setTab(tb); setError(""); setPreview(null); setShowFallback(false); setFilePreview(null); setPastedFile(null); }}
               className={`flex-1 py-2 text-sm font-medium rounded-lg transition ${
-                tab === t ? "bg-white text-violet-600 shadow-sm" : "text-gray-500 hover:text-gray-700"
+                tab === tb ? "bg-white text-violet-600 shadow-sm" : "text-gray-500 hover:text-gray-700"
               }`}
             >
-              {t === "upload" ? "📷 사진·캡처" : "🔗 링크로 가져오기"}
+              {tb === "upload" ? t("add.tabUpload") : t("add.tabUrl")}
             </button>
           ))}
         </div>
@@ -316,7 +313,7 @@ export default function AddPage() {
                 value={url}
                 onChange={(e) => { setUrl(e.target.value); setPreview(null); setShowFallback(false); }}
                 onKeyDown={(e) => e.key === "Enter" && handleParse()}
-                placeholder="상품 페이지 링크 또는 이미지 주소"
+                placeholder={t("add.urlPh")}
                 className="flex-1 px-4 py-3 rounded-xl border border-gray-200 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-transparent"
               />
               <button
@@ -324,12 +321,12 @@ export default function AddPage() {
                 disabled={isParsing || !url.trim()}
                 className="px-4 py-3 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-medium rounded-xl disabled:opacity-50 whitespace-nowrap"
               >
-                {isParsing ? "분석 중..." : "가져오기"}
+                {isParsing ? t("add.parsing") : t("add.fetch")}
               </button>
             </div>
 
             <p className="text-xs text-gray-400 text-center">
-              일부 쇼핑몰은 자동 인식이 안 될 수 있어요
+              {t("add.urlNote")}
             </p>
 
             {showFallback && (
@@ -340,10 +337,10 @@ export default function AddPage() {
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-semibold flex items-center justify-center gap-2"
                 >
                   <span>✂️</span>
-                  <span>화면 캡처로 가져오기</span>
+                  <span>{t("add.captureFallback")}</span>
                 </button>
                 <p className="text-xs text-orange-600 text-center">
-                  또는 상품 사진을 우클릭 → <b>이미지 주소 복사</b> 후 위 칸에 붙여넣으세요
+                  {t("add.tipPre")}<b>{t("add.tipBold")}</b>{t("add.tipPost")}
                 </p>
               </div>
             )}
@@ -353,7 +350,7 @@ export default function AddPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={preview.imageUrl}
-                  alt="상품 이미지"
+                  alt={t("alt.product")}
                   className="w-20 h-24 object-cover rounded-xl border border-gray-200 bg-white"
                   onError={() => setShowFallback(true)}
                 />
@@ -363,15 +360,15 @@ export default function AddPage() {
                   </span>
                   <p className="text-sm text-gray-700 mt-1.5 line-clamp-2">{preview.title}</p>
                   {showFallback ? (
-                    <p className="text-xs text-orange-500 mt-1 font-medium">⚠️ 이미지를 불러올 수 없어요</p>
+                    <p className="text-xs text-orange-500 mt-1 font-medium">{t("add.loadFail")}</p>
                   ) : (
-                    <p className="text-xs text-green-600 mt-1 font-medium">✓ 이미지 인식 완료</p>
+                    <p className="text-xs text-green-600 mt-1 font-medium">{t("add.found")}</p>
                   )}
                   <button
                     onClick={() => setShowFallback(true)}
                     className="mt-2 text-xs text-violet-500 underline underline-offset-2"
                   >
-                    원하는 사진이 아니에요
+                    {t("add.wrongPhoto")}
                   </button>
                 </div>
               </div>
@@ -389,10 +386,10 @@ export default function AddPage() {
               className="w-full py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-md transition"
             >
               <span>✂️</span>
-              <span>화면 캡처해서 가져오기</span>
+              <span>{t("add.capture")}</span>
             </button>
             <p className="text-xs text-gray-400 text-center">
-              쇼핑몰 탭을 고른 뒤 옷 부분만 드래그하세요 · Ctrl+V로 붙여넣기도 돼요
+              {t("add.captureHint")}
             </p>
 
             <label className="block cursor-pointer">
@@ -403,12 +400,12 @@ export default function AddPage() {
               >
                 {filePreview ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={filePreview} alt="미리보기" className="max-h-64 object-contain rounded-xl" />
+                  <img src={filePreview} alt={t("alt.preview")} className="max-h-64 object-contain rounded-xl" />
                 ) : (
                   <div className="text-center py-10">
                     <p className="text-3xl mb-2">📷</p>
-                    <p className="text-sm font-medium text-gray-600">또는 사진 파일 선택</p>
-                    <p className="text-xs text-gray-400 mt-1">JPG, PNG, WEBP · 최대 10MB</p>
+                    <p className="text-sm font-medium text-gray-600">{t("add.pickFile")}</p>
+                    <p className="text-xs text-gray-400 mt-1">{t("add.fileFormats")}</p>
                   </div>
                 )}
               </div>
@@ -426,9 +423,9 @@ export default function AddPage() {
         {/* 카테고리 */}
         {(preview || filePreview) && (
           <div className="mt-6">
-            <p className="text-sm font-medium text-gray-700 mb-2">카테고리</p>
+            <p className="text-sm font-medium text-gray-700 mb-2">{t("add.category")}</p>
             <div className="flex gap-2 flex-wrap">
-              {CATEGORIES.map(({ value, label }) => (
+              {CATEGORIES.map((value) => (
                 <button
                   key={value}
                   onClick={() => setCategory(value)}
@@ -438,7 +435,7 @@ export default function AddPage() {
                       : "bg-white text-gray-600 border-gray-200 hover:border-violet-300"
                   }`}
                 >
-                  {label}
+                  {t(`cat.${value}` as const)}
                 </button>
               ))}
             </div>
@@ -458,14 +455,14 @@ export default function AddPage() {
               disabled={isPending}
               className="flex-1 py-4 border-2 border-violet-300 text-violet-600 font-semibold rounded-2xl disabled:opacity-50 transition text-base"
             >
-              {isPending ? "저장 중..." : "옷장에 저장"}
+              {isPending ? t("add.saving") : t("add.saveCloset")}
             </button>
             <button
               onClick={() => tab === "url" ? submitUrl("fit") : submitUpload("fit")}
               disabled={isPending}
               className="flex-1 py-4 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-semibold rounded-2xl disabled:opacity-50 transition shadow-md text-base"
             >
-              {isPending ? "저장 중..." : "👗 바로 피팅"}
+              {isPending ? t("add.saving") : t("add.tryNow")}
             </button>
           </div>
         )}

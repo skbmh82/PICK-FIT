@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { deleteGarment } from "@/lib/garments/actions";
+import { useT } from "@/lib/i18n/client";
 
 type Garment = {
   id: string;
@@ -12,12 +13,13 @@ type Garment = {
 };
 
 export default function WardrobeGrid({ garments }: { garments: Garment[] }) {
+  const { t } = useT();
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   async function handleDelete(e: React.MouseEvent, id: string) {
     e.preventDefault();
     e.stopPropagation();
-    if (!confirm("이 아이템을 삭제할까요?")) return;
+    if (!confirm(t("wardrobe.confirmDelete"))) return;
     setDeletingId(id);
     await deleteGarment(id);
     setDeletingId(null);

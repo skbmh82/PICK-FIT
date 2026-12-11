@@ -1,19 +1,41 @@
 import { createClient } from "@/lib/supabase/server";
 import { logout } from "@/lib/auth/actions";
+import { getFitStatus, getInviteCode } from "@/lib/rewards/server";
+import InviteCard from "@/components/InviteCard";
+import LanguageToggle from "@/components/LanguageToggle";
+import { REWARDS } from "@/lib/rewards/config";
+import { CONTACT_EMAIL } from "@/lib/legal/privacy";
+import { getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/messages";
+import Link from "next/link";
 
-const PLAN_INFO = {
-  free:  { label: "무료 플랜", limit: "월 3회", color: "text-gray-600 bg-gray-100" },
-  basic: { label: "Basic",    limit: "월 20회", color: "text-violet-700 bg-violet-100" },
-  pro:   { label: "Pro",      limit: "무제한",  color: "text-fuchsia-700 bg-fuchsia-100" },
+const PLAN_INFO: Record<string, { label: MessageKey | null; text: string; color: string }> = {
+  free:  { label: "plan.free", text: "",      color: "text-gray-600 bg-gray-100" },
+  basic: { label: null,        text: "Basic", color: "text-violet-700 bg-violet-100" },
+  pro:   { label: null,        text: "Pro",   color: "text-fuchsia-700 bg-fuchsia-100" },
 };
+
+const MENU: { label: MessageKey; icon: string; tint: string; href?: string; value?: string; toggle?: boolean }[] = [
+  { label: "menu.history",  icon: "📋", tint: "bg-sky-50",     href: "/profile/history" },
+  { label: "menu.language", icon: "🌐", tint: "bg-violet-50",  toggle: true },
+  { label: "menu.privacy",  icon: "🔒", tint: "bg-emerald-50", href: "/privacy" },
+  { label: "menu.terms",    icon: "📄", tint: "bg-indigo-50",  href: "/terms" },
+  { label: "menu.contact",  icon: "💬", tint: "bg-amber-50",   href: `mailto:${CONTACT_EMAIL}` },
+  { label: "menu.version",  icon: "ℹ️", tint: "bg-gray-100",   value: "v0.1.0" },
+];
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs font-bold text-gray-400 tracking-wide px-1 mb-2">{children}</p>;
+}
 
 export default async function ProfilePage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+  const { t } = await getT();
 
   const { data: profile } = await supabase
     .from("users")
-    .select("plan, tryon_count, created_at")
+    .select("plan, created_at")
     .eq("id", user!.id)
     .single();
 
@@ -22,88 +44,145 @@ export default async function ProfilePage() {
     .select("*", { count: "exact", head: true })
     .eq("user_id", user!.id);
 
-  const plan = (profile?.plan ?? "free") as keyof typeof PLAN_INFO;
+  const { count: doneCount } = await supabase
+    .from("try_ons")
+    .select("*", { count: "exact", head: true })
+    .eq("user_id", user!.id)
+    .in("status", ["done", "expired"]);
+
+  const fit = await getFitStatus(user!.id);
+  const inviteCode = fit.invite_code ?? (await getInviteCode(user!.id));
+
+  const { count: invitedCount } = await supabase
+    .from("referrals")
+    .select("*", { count: "exact", head: true })
+    .eq("referrer_id", user!.id)
+    .eq("status", "completed");
+
+  const plan = profile?.plan && PLAN_INFO[profile.plan] ? profile.plan : "free";
   const planInfo = PLAN_INFO[plan];
+  const joined = profile?.created_at
+    ? new Date(profile.created_at).toLocaleDateString(t("date.locale"), { year: "numeric", month: "long" })
+    : null;
 
   return (
-    <div className="px-4 pt-6 pb-4">
-      <h1 className="text-xl font-bold text-gray-900 mb-6">프로필</h1>
+    <div className="px-4 pt-6 pb-6">
+      <h1 className="text-xl font-bold text-gray-900 mb-5">{t("profile.title")}</h1>
 
-      {/* 유저 카드 */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-5 mb-4 flex items-center gap-4">
-        <div className="w-14 h-14 rounded-full bg-gradient-to-br from-violet-400 to-fuchsia-400 flex items-center justify-center text-white text-xl font-bold shrink-0">
-          {user?.email?.[0].toUpperCase()}
-        </div>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-gray-900 truncate">{user?.email}</p>
-          <span className={`mt-1 inline-block text-xs font-medium px-2.5 py-0.5 rounded-full ${planInfo.color}`}>
-            {planInfo.label}
-          </span>
-        </div>
-      </div>
-
-      {/* 통계 */}
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <div className="bg-white rounded-2xl border border-gray-100 p-4 text-center">
-          <p className="text-2xl font-bold text-violet-600">{garmentCount ?? 0}</p>
-          <p className="text-xs text-gray-500 mt-1">등록 아이템</p>
-        </div>
-        <div className="bg-white rounded-2xl border border-gray-100 p-4 text-center">
-          <p className="text-2xl font-bold text-fuchsia-600">{profile?.tryon_count ?? 0}</p>
-          <p className="text-xs text-gray-500 mt-1">총 피팅 횟수</p>
-        </div>
-      </div>
-
-      {/* 플랜 업그레이드 */}
-      {plan === "free" && (
-        <div className="rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 p-5 mb-4">
-          <p className="text-white font-bold mb-1">Pro로 업그레이드</p>
-          <p className="text-white/80 text-xs mb-3">무제한 피팅 + 결과 이미지 영구 보관</p>
-          <div className="flex gap-2">
-            <button className="flex-1 bg-white text-violet-700 text-sm font-semibold py-2 rounded-xl">
-              Basic · ₩4,900/월
-            </button>
-            <button className="flex-1 bg-white/20 text-white text-sm font-semibold py-2 rounded-xl border border-white/40">
-              Pro · ₩9,900/월
-            </button>
+      {/* ── 프로필 + 활동 통계 ── */}
+      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm mb-6 overflow-hidden">
+        <div className="flex items-center gap-4 p-5">
+          <div className="p-[3px] rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 shrink-0">
+            <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center">
+              <span className="text-xl font-extrabold bg-gradient-to-br from-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
+                {user?.email?.[0].toUpperCase()}
+              </span>
+            </div>
+          </div>
+          <div className="min-w-0">
+            <p className="text-base font-bold text-gray-900 truncate">{user?.email?.split("@")[0]}</p>
+            <p className="text-xs text-gray-400 truncate">{user?.email}</p>
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${planInfo.color}`}>
+                {planInfo.label ? t(planInfo.label) : planInfo.text}
+              </span>
+              {joined && <span className="text-[11px] text-gray-400">{t("profile.joined", { date: joined })}</span>}
+            </div>
           </div>
         </div>
+        <div className="grid grid-cols-3 border-t border-gray-100 bg-gray-50/60">
+          {[
+            { label: t("stats.items"), value: garmentCount ?? 0 },
+            { label: t("stats.fits"), value: doneCount ?? 0 },
+            { label: t("stats.invited"), value: invitedCount ?? 0 },
+          ].map((s, i) => (
+            <div key={s.label} className={`py-3.5 text-center ${i > 0 ? "border-l border-gray-100" : ""}`}>
+              <p className="text-lg font-extrabold text-gray-900 leading-none">{s.value}</p>
+              <p className="text-[11px] text-gray-500 mt-1.5">{s.label}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ── 친구 초대 ── */}
+      {inviteCode && (
+        <>
+          <SectionTitle>{t("section.invite")}</SectionTitle>
+          <InviteCard
+            code={inviteCode}
+            rewardEnabled={REWARDS.referralEnabled}
+            reward={REWARDS.referralReward}
+            invitedCount={invitedCount ?? 0}
+          />
+        </>
       )}
 
-      {/* 메뉴 */}
-      <div className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-50 mb-4">
-        {[
-          { label: "이용 내역", icon: "📋" },
-          { label: "알림 설정", icon: "🔔" },
-          { label: "개인정보처리방침", icon: "🔒" },
-          { label: "이용약관", icon: "📄" },
-          { label: "앱 버전", icon: "ℹ️", value: "v0.1.0" },
-        ].map(({ label, icon, value }) => (
-          <div key={label} className="flex items-center justify-between px-4 py-3.5 cursor-pointer hover:bg-gray-50 transition">
-            <div className="flex items-center gap-3">
-              <span className="text-base">{icon}</span>
-              <span className="text-sm text-gray-700">{label}</span>
+      {/* ── 멤버십 ── */}
+      {plan === "free" && (
+        <>
+          <SectionTitle>{t("section.membership")}</SectionTitle>
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 p-5 mb-6 shadow-lg shadow-violet-200">
+            <div className="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-white/10" />
+            <div className="relative">
+              <p className="text-white font-bold mb-1">
+                {t("upgrade.title")} <span className="text-xs font-medium text-white/70">{t("upgrade.note")}</span>
+              </p>
+              <p className="text-white/80 text-xs mb-3">{t("upgrade.desc")}</p>
+              <div className="flex gap-2">
+                <button className="flex-1 bg-white text-violet-700 text-sm font-semibold py-2.5 rounded-xl">
+                  {t("upgrade.basic")}
+                </button>
+                <button className="flex-1 bg-white/20 text-white text-sm font-semibold py-2.5 rounded-xl border border-white/40">
+                  {t("upgrade.pro")}
+                </button>
+              </div>
             </div>
-            {value ? (
-              <span className="text-xs text-gray-400">{value}</span>
-            ) : (
-              <svg viewBox="0 0 24 24" className="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-              </svg>
-            )}
           </div>
-        ))}
+        </>
+      )}
+
+      {/* ── 설정 ── */}
+      <SectionTitle>{t("section.settings")}</SectionTitle>
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm divide-y divide-gray-50 mb-5 overflow-hidden">
+        {MENU.map(({ label, icon, tint, value, href, toggle }) => {
+          const row = (
+            <>
+              <div className="flex items-center gap-3">
+                <span className={`w-8 h-8 rounded-xl ${tint} flex items-center justify-center text-sm`}>{icon}</span>
+                <span className="text-sm font-medium text-gray-700">{t(label)}</span>
+              </div>
+              {toggle ? (
+                <LanguageToggle size="sm" />
+              ) : value ? (
+                <span className="text-xs text-gray-400">{value}</span>
+              ) : (
+                <svg viewBox="0 0 24 24" className="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                </svg>
+              )}
+            </>
+          );
+          const cls = "flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition";
+          return href ? (
+            <Link key={label} href={href} className={cls}>{row}</Link>
+          ) : (
+            <div key={label} className={cls}>{row}</div>
+          );
+        })}
       </div>
 
       {/* 로그아웃 */}
-      <form action={logout}>
-        <button
-          type="submit"
-          className="w-full py-3 rounded-2xl border border-gray-200 text-sm text-gray-500 hover:bg-gray-50 transition"
-        >
-          로그아웃
-        </button>
-      </form>
+      <div className="flex items-center justify-center gap-1 text-sm text-gray-400">
+        <form action={logout}>
+          <button type="submit" className="underline-offset-4 hover:text-gray-600 hover:underline transition py-2 px-3">
+            {t("profile.logout")}
+          </button>
+        </form>
+        <span className="text-gray-200">|</span>
+        <Link href="/profile/delete" className="underline-offset-4 hover:text-red-500 hover:underline transition py-2 px-3">
+          {t("profile.delete")}
+        </Link>
+      </div>
     </div>
   );
 }
