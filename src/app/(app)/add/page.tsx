@@ -20,6 +20,25 @@ function detectMobile() {
 }
 const noopSubscribe = () => () => {};
 
+// 번호 붙은 단계 안내 카드 (모바일)
+function StepGuide({ title, steps }: { title: string; steps: string[] }) {
+  return (
+    <div className="rounded-2xl bg-violet-50 border border-violet-100 p-4">
+      <p className="text-sm font-bold text-violet-700 mb-3">{title}</p>
+      <ol className="space-y-2">
+        {steps.map((s, i) => (
+          <li key={i} className="flex items-center gap-2.5 text-sm text-gray-700">
+            <span className="w-5 h-5 shrink-0 rounded-full bg-violet-600 text-white text-[11px] font-bold flex items-center justify-center">
+              {i + 1}
+            </span>
+            {s}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 // 공유 문구("상품명 https://...")에서 링크만 꺼내기
 function extractUrl(text: string): string | null {
   return text.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null;
@@ -402,6 +421,14 @@ export default function AddPage() {
         {/* URL 탭 */}
         {tab === "url" && (
           <div className="space-y-4">
+            {isMobile && !preview && !showFallback && (
+              // 휴대폰: 공유 → 링크 복사 → 붙여넣기 안내
+              <StepGuide
+                title={`🔗 ${t("add.linkTitle")}`}
+                steps={[t("add.linkStep1"), t("add.linkStep2"), t("add.linkStep3")]}
+              />
+            )}
+
             <div className="flex gap-2">
               <input
                 type="text"
@@ -431,9 +458,18 @@ export default function AddPage() {
               )}
             </div>
 
-            <p className="text-xs text-gray-400 text-center">
-              {isMobile ? t("add.urlNoteMobile") : t("add.urlNote")}
-            </p>
+            {isMobile ? (
+              !showFallback && (
+                <p className="text-xs text-gray-500 text-center">
+                  {t("add.linkAltPre")}
+                  <button type="button" onClick={switchToImage} className="font-semibold text-violet-600 underline underline-offset-2">
+                    {t("add.linkAltBtn")}
+                  </button>
+                </p>
+              )
+            ) : (
+              <p className="text-xs text-gray-400 text-center">{t("add.urlNote")}</p>
+            )}
 
             {showFallback && (
               <div className="rounded-2xl border border-orange-100 bg-orange-50 p-4 space-y-3">
@@ -501,20 +537,11 @@ export default function AddPage() {
             )}
 
             {isMobile && !filePreview && (
-              // 휴대폰: 스크린샷 → 선택 → 자르기 안내
-              <div className="rounded-2xl bg-violet-50 border border-violet-100 p-4">
-                <p className="text-sm font-bold text-violet-700 mb-3">📱 {t("add.shotTitle")}</p>
-                <ol className="space-y-2">
-                  {([t("add.shotStep1"), t("add.shotStep2"), t("add.shotStep3")] as const).map((s, i) => (
-                    <li key={i} className="flex items-center gap-2.5 text-sm text-gray-700">
-                      <span className="w-5 h-5 shrink-0 rounded-full bg-violet-600 text-white text-[11px] font-bold flex items-center justify-center">
-                        {i + 1}
-                      </span>
-                      {s}
-                    </li>
-                  ))}
-                </ol>
-              </div>
+              // 휴대폰: 이미지 저장·스크린샷 → 선택 → 자르기 안내
+              <StepGuide
+                title={`📱 ${t("add.shotTitle")}`}
+                steps={[t("add.shotStep1"), t("add.shotStep2"), t("add.shotStep3")]}
+              />
             )}
 
             <button
