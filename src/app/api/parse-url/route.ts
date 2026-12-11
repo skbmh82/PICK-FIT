@@ -19,7 +19,23 @@ function getShopName(host: string): string {
     "www.stylenanda.com":   "스타일난다",
     "www.lotte.com":        "롯데온",
   };
-  return map[host] ?? host.replace(/^www\./, "");
+  if (map[host]) return map[host];
+  if (host.includes("29cm")) return "29CM"; // 29cm.onelink.me 등 앱 공유 링크
+  if (host.includes("musinsa")) return "무신사";
+  if (host.includes("coupang")) return "쿠팡";
+  return host.replace(/^www\./, "");
+}
+
+// og:title 등에 들어 있는 HTML 엔티티(&amp; 등) 풀기
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
 }
 
 // 이미지 바이트를 Supabase Storage에 저장 → 영구 URL 반환 (실패 시 null)
@@ -45,13 +61,17 @@ async function proxyImage(externalUrl: string): Promise<string> {
       },
       signal: AbortSignal.timeout(10000),
     });
-    if (!res.ok) return externalUrl;
-
-    const buffer = await res.arrayBuffer();
     const contentType = res.headers.get("content-type") ?? "image/jpeg";
-    return (await storeImage(buffer, contentType)) ?? externalUrl;
-  } catch {
-    return externalUrl; // 실패 시 원본 URL 반환
+    if (!res.ok || !contentType.startsWith("image/")) {
+      console.error(`[parse-url] image fetch failed: ${res.status} ${contentType} ${new URL(externalUrl).host}`);
+      return externalUrl;
+    }
+    const stored = await storeImage(await res.arrayBuffer(), contentType);
+    if (!stored) console.error("[parse-url] image store failed");
+    return stored ?? externalUrl;
+  } catch (e) {
+    console.error("[parse-url] image fetch error:", e instanceof Error ? e.message : e);
+    return externalUrl; // 실패 시 원본 URL 반환 (휴대폰에선 쇼핑몰이 막을 수 있음 → 화면에서 사진으로 가져오기 안내)
   }
 }
 
@@ -136,6 +156,7 @@ export async function POST(request: NextRequest) {
     : url;
 
   let html: string;
+  let finalHost = host; // 단축·앱 공유 링크는 리다이렉트 후 실제 쇼핑몰 주소로 판단
   try {
     const res = await fetch(fetchUrl, {
       headers: {
@@ -152,6 +173,8 @@ export async function POST(request: NextRequest) {
       signal: AbortSignal.timeout(10000),
     });
 
+    try { finalHost = new URL(res.url).hostname; } catch { /* 원래 주소 유지 */ }
+
     // 이미지 주소를 직접 붙여넣은 경우 → 그 이미지를 그대로 사용
     const contentType = res.headers.get("content-type") ?? "";
     if (res.ok && contentType.startsWith("image/")) {
@@ -160,7 +183,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: t("err.imageStore") }, { status: 502 });
       }
       // 버킷이 비공개 → 미리보기·저장용으로 서명 URL 전달 (저장 시 표준 URL로 되돌림)
-      return NextResponse.json({ imageUrl: await signUrl(stored, user.id), title: "", shopName: getShopName(host), sourceUrl: url });
+      return NextResponse.json({ imageUrl: await signUrl(stored, user.id), title: "", shopName: getShopName(finalHost), sourceUrl: url });
     }
 
     html = await res.text();
@@ -185,8 +208,8 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     imageUrl: (await signUrl(imageUrl, user.id)) ?? imageUrl,
-    title: title.trim(),
-    shopName: getShopName(host),
+    title: decodeEntities(title).trim(),
+    shopName: getShopName(finalHost),
     sourceUrl: url,
   });
 }

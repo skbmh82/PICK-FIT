@@ -410,7 +410,7 @@ export default function AddPage() {
                 onChange={(e) => { setUrl(e.target.value); setPreview(null); setShowFallback(false); }}
                 onPaste={onUrlPaste}
                 onKeyDown={(e) => e.key === "Enter" && handleParse()}
-                placeholder={t("add.urlPh")}
+                placeholder={isMobile ? t("add.urlPhMobile") : t("add.urlPh")}
                 className="flex-1 min-w-0 px-4 py-3 rounded-xl border border-gray-200 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-transparent"
               />
               {isMobile && !url.trim() ? (
@@ -446,7 +446,7 @@ export default function AddPage() {
                   <span>{canCapture ? t("add.captureFallback") : t("add.shotTitle")}</span>
                 </button>
                 <p className="text-xs text-orange-600 text-center">
-                  {isMobile ? t("add.tipPreMobile") : t("add.tipPre")}<b>{t("add.tipBold")}</b>{t("add.tipPost")}
+                  {isMobile ? t("add.tipMobile") : <>{t("add.tipPre")}<b>{t("add.tipBold")}</b>{t("add.tipPost")}</>}
                 </p>
               </div>
             )}
