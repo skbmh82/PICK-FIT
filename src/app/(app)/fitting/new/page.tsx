@@ -1,6 +1,6 @@
 "use client";
 
-import { startTryOn } from "@/lib/tryon/actions";
+import { startTryOn, getLastPersonPhoto } from "@/lib/tryon/actions";
 import { getMyFitStatus, type MyFitStatus } from "@/lib/rewards/actions";
 import { PASS_LABELS, CURRENT_PASS_KIND } from "@/lib/rewards/config";
 import { useT } from "@/lib/i18n/client";
@@ -18,9 +18,18 @@ function FittingNewInner() {
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
   const [status, setStatus] = useState<MyFitStatus | null>(null);
+  // 지난번 전신 사진 (새 사진을 고르기 전까지 그대로 사용)
+  const [savedPath, setSavedPath] = useState<string | null>(null);
 
   useEffect(() => {
     getMyFitStatus().then(setStatus).catch(() => {});
+    getLastPersonPhoto()
+      .then((last) => {
+        if (!last) return;
+        setSavedPath(last.path);
+        setPreview((p) => p ?? last.url); // 그 사이 새 사진을 골랐으면 유지
+      })
+      .catch(() => {});
   }, []);
 
   const soldOut = status ? status.global_left <= 0 : false;
@@ -32,15 +41,17 @@ function FittingNewInner() {
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { setError(t("err.fileTooLarge")); return; }
     setError("");
+    setSavedPath(null); // 새 사진을 골랐으면 지난번 사진 대신 사용
     setPreview(URL.createObjectURL(file));
   }
 
   function handleSubmit() {
     const file = fileRef.current?.files?.[0];
-    if (!file) { setError(t("err.photoRequired")); return; }
+    if (!file && !savedPath) { setError(t("err.photoRequired")); return; }
     const fd = new FormData();
     fd.append("garmentId", garmentId);
-    fd.append("file", file);
+    if (file) fd.append("file", file);
+    else fd.append("personPath", savedPath!);
     fd.append("useFit", needFit ? "true" : "false");
     startTransition(async () => {
       const result = await startTryOn(fd);
@@ -76,7 +87,7 @@ function FittingNewInner() {
       {/* 업로드 영역 */}
       <div
         onClick={() => fileRef.current?.click()}
-        className={`rounded-2xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition min-h-72 mb-6 ${
+        className={`rounded-2xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition min-h-72 ${savedPath ? "mb-2" : "mb-6"} ${
           preview ? "border-violet-300 bg-violet-50" : "border-gray-200 hover:border-violet-300 hover:bg-violet-50"
         }`}
       >
@@ -91,6 +102,15 @@ function FittingNewInner() {
           </div>
         )}
       </div>
+
+      {savedPath && (
+        <div className="mb-6 flex items-center justify-between text-xs">
+          <span className="text-gray-500">✓ {t("fitnew.savedPhoto")}</span>
+          <button onClick={() => fileRef.current?.click()} className="font-semibold text-violet-600 underline underline-offset-2">
+            {t("fitnew.changePhoto")}
+          </button>
+        </div>
+      )}
 
       <input
         ref={fileRef}

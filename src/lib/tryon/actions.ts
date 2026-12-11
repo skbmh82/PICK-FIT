@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { REWARDS } from "@/lib/rewards/config";
 import { getFitStatus, failTryOn } from "@/lib/rewards/server";
 import { getT } from "@/lib/i18n/server";
-import { signUrls, storageUrl } from "@/lib/storage";
+import { listAll, signUrl, signUrls, storageUrl } from "@/lib/storage";
 
 
 
@@ -27,6 +27,20 @@ export async function deleteTryOn(tryOnId: string) {
   revalidatePath("/fitting");
 }
 
+// 가장 최근에 올린 전신 사진 (다음 피팅에 그대로 쓰기 위함). 30일 지나면 자동 삭제되어 null
+export async function getLastPersonPhoto(): Promise<{ path: string; url: string } | null> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const prefix = `${user.id}/person`;
+  const files = (await listAll(prefix)).filter((f) => f.id !== null); // 파일명이 업로드 시각이라 이름순 = 시간순
+  const last = files.at(-1);
+  if (!last) return null;
+  const path = `${prefix}/${last.name}`;
+  const url = await signUrl(storageUrl(path), user.id);
+  return url ? { path, url } : null;
+}
+
 export async function startTryOn(formData: FormData) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -34,11 +48,16 @@ export async function startTryOn(formData: FormData) {
   const { t } = await getT();
 
   const garmentId = formData.get("garmentId") as string;
-  const file = formData.get("file") as File;
+  const file = formData.get("file") as File | null;
+  const savedPath = (formData.get("personPath") as string | null) ?? "";
   const useFit = formData.get("useFit") === "true";
 
-  if (!file || file.size === 0) return { error: t("err.photoRequired") };
-  if (file.size > 10 * 1024 * 1024) return { error: t("err.fileTooLarge") };
+  // 새 사진이 없으면 지난번 사진 사용 (본인 person 폴더의 파일만 허용)
+  const reuse = (!file || file.size === 0) && savedPath.startsWith(`${user.id}/person/`) && !savedPath.includes("..");
+  if (!reuse) {
+    if (!file || file.size === 0) return { error: t("err.photoRequired") };
+    if (file.size > 10 * 1024 * 1024) return { error: t("err.fileTooLarge") };
+  }
 
   // 업로드 전에 한도 미리 확인 (최종 판정은 아래 reserve_tryon에서 원자적으로)
   const status = await getFitStatus(user.id);
@@ -48,13 +67,16 @@ export async function startTryOn(formData: FormData) {
     if (status.balance < REWARDS.fitPerExtraTryOn) return { error: t("tryon.notEnoughFit") };
   }
 
-  // 사용자 사진 Storage 업로드
-  const ext = file.name.split(".").pop();
-  const userPhotoPath = `${user.id}/person/${Date.now()}.${ext}`;
-  const { error: uploadError } = await supabase.storage
-    .from("garments")
-    .upload(userPhotoPath, file, { contentType: file.type });
-  if (uploadError) return { error: t("err.uploadPhoto") };
+  // 사용자 사진: 지난번 사진 재사용 또는 새로 업로드
+  let userPhotoPath = savedPath;
+  if (!reuse) {
+    const ext = file!.name.split(".").pop();
+    userPhotoPath = `${user.id}/person/${Date.now()}.${ext}`;
+    const { error: uploadError } = await supabase.storage
+      .from("garments")
+      .upload(userPhotoPath, file!, { contentType: file!.type });
+    if (uploadError) return { error: t("err.uploadPhoto") };
+  }
 
   // 옷 이미지 URL 조회
   const { data: garment } = await supabase
