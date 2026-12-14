@@ -341,14 +341,14 @@ const ko = {
   "beta.q2Later": "Pi 결제로 운영비가 마련되면 제한을 넉넉하게 풀고, 구독자는 더 자유롭게 쓸 수 있게 할 예정이에요.",
   "beta.q3": "결제",
   "beta.q3Now": "테스트용 Pi(Test-Pi)로만 결제를 시험해요. 실제 돈이나 Pi는 나가지 않아요.",
-  "beta.q3Later": "실제 Pi 또는 FIT 토큰으로 이용권과 Basic·Pro 구독을 결제할 수 있어요.",
+  "beta.q3Later": "이용권과 Basic·Pro 구독을 실제 Pi로 결제해요. 결제는 Pi로만 받아요.",
   "beta.q4": "FIT 포인트",
   "beta.q4Now": "출석·친구 초대로 모으는 앱 안의 포인트예요.",
-  "beta.q4Later": "FIT 토큰으로 전환해 결제와 보상에 쓸 수 있게 할 예정이에요.",
+  "beta.q4Later": "결제 수단이 아닌 보상 포인트로 유지돼요. 모은 FIT으로 추가 피팅 같은 혜택을 받을 수 있어요.",
   "beta.q5": "결과 사진 보관",
   "beta.q5Now": "피팅 결과는 30일 뒤 자동으로 지워져요.",
   "beta.q5Later": "Pro 구독은 결과 사진을 계속 보관할 수 있어요.",
-  "beta.note": "테스트 기간에 모은 FIT 포인트의 토큰 전환 방법과 바뀌는 내용은 정식 오픈 전에 미리 알려드릴게요. 써 보시고 불편한 점을 알려주시면 큰 도움이 됩니다 🙏",
+  "beta.note": "바뀌는 내용은 정식 오픈 전에 미리 알려드릴게요. 써 보시고 불편한 점을 알려주시면 큰 도움이 됩니다 🙏",
 } as const;
 
 export type MessageKey = keyof typeof ko;
@@ -672,14 +672,14 @@ const en: Record<MessageKey, string> = {
   "beta.q2Later": "Once Pi payments cover the costs, we'll raise the limit, with more freedom for subscribers.",
   "beta.q3": "Payments",
   "beta.q3Now": "Payments are tested with Test-Pi only. No real money or Pi is spent.",
-  "beta.q3Later": "Pay for passes and Basic/Pro plans with real Pi or FIT tokens.",
+  "beta.q3Later": "Pay for passes and Basic/Pro plans with real Pi. Pi is the only payment method.",
   "beta.q4": "FIT points",
   "beta.q4Now": "In-app points earned from check-ins and invites.",
-  "beta.q4Later": "They'll be converted into FIT tokens you can use for payments and rewards.",
+  "beta.q4Later": "They stay as reward points, not a payment method. Use them for perks like extra try-ons.",
   "beta.q5": "Result storage",
   "beta.q5Now": "Try-on results are deleted automatically after 30 days.",
   "beta.q5Later": "Pro subscribers can keep their results.",
-  "beta.note": "We'll explain how test-period FIT points convert to tokens, and any other changes, before launch. Your feedback helps a lot 🙏",
+  "beta.note": "We'll announce any changes before launch. Your feedback helps a lot 🙏",
 };
 
 export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { ko, en };
