@@ -94,7 +94,7 @@ export default function InviteCard({ code, rewardEnabled, reward, invitedCount }
         {/* 초대 코드 (티켓 스타일) + 공유 */}
         <button
           onClick={copyCode}
-          className="w-full grid grid-cols-[3rem_1fr_3rem] sm:grid-cols-[4.5rem_1fr_4.5rem] items-center gap-1 rounded-xl border-2 border-dashed border-amber-400 bg-white/80 px-3 sm:px-4 py-3 mb-2.5 hover:border-amber-500 transition"
+          className="w-full grid grid-cols-[3rem_1fr_3rem] sm:grid-cols-[4.5rem_1fr_4.5rem] items-center gap-1 rounded-xl px-3 sm:px-4 py-3 mb-2.5 hover:bg-amber-100/50 transition"
         >
           <span className="text-[11px] leading-tight text-gray-400 text-left">{t("invite.myCode")}</span>
           <b className="text-center whitespace-nowrap font-black text-gray-600 text-lg tracking-[0.2em] pl-[0.2em] sm:text-2xl sm:tracking-[0.5em] sm:pl-[0.5em]">
