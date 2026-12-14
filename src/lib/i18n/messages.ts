@@ -55,7 +55,14 @@ const ko = {
 
   // 로그인·가입
   "auth.login.title": "로그인",
-  "auth.login.submit": "로그인",
+  "auth.pi.button": "Pi로 로그인",
+  "auth.pi.pending": "Pi 확인 중...",
+  "auth.pi.desc": "Pi 계정으로 바로 시작해요. 이메일은 필요 없어요.",
+  "auth.pi.notPiBrowser": "PICK FIT은 Pi Browser에서 이용할 수 있어요",
+  "auth.pi.openIn": "휴대폰의 Pi Browser 앱에서 아래 주소를 열어 주세요.",
+  "auth.pi.fail": "Pi 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.",
+  "auth.pi.timeout": "응답이 없어요. Pi Browser에서 다시 시도해 주세요.",
+  "auth.devEmail": "개발용 이메일 로그인",  "auth.login.submit": "로그인",
   "auth.login.pending": "로그인 중...",
   "auth.email": "이메일",
   "auth.password": "비밀번호",
@@ -265,6 +272,9 @@ const ko = {
   "menu.contact": "문의하기",
   "menu.version": "앱 버전",
   "profile.logout": "로그아웃",
+  "profile.piLinked": "Pi 계정으로 로그인 중",
+  "profile.linkPiTitle": "Pi 계정 연결하기",
+  "profile.linkPiDesc": "지금 계정에 Pi를 연결하면 옷장·피팅 기록·FIT을 그대로 두고 앞으로 Pi로 로그인할 수 있어요.",
   "profile.delete": "회원 탈퇴",
 
   // 친구 초대
@@ -401,7 +411,14 @@ const en: Record<MessageKey, string> = {
   "nav.profile": "Profile",
 
   "auth.login.title": "Log in",
-  "auth.login.submit": "Log in",
+  "auth.pi.button": "Sign in with Pi",
+  "auth.pi.pending": "Checking with Pi...",
+  "auth.pi.desc": "Start right away with your Pi account. No email needed.",
+  "auth.pi.notPiBrowser": "PICK FIT works in the Pi Browser",
+  "auth.pi.openIn": "Open this address in the Pi Browser app on your phone.",
+  "auth.pi.fail": "Pi sign-in failed. Please try again in a moment.",
+  "auth.pi.timeout": "No response. Please try again in the Pi Browser.",
+  "auth.devEmail": "Email login (dev only)",  "auth.login.submit": "Log in",
   "auth.login.pending": "Logging in...",
   "auth.email": "Email",
   "auth.password": "Password",
@@ -600,6 +617,9 @@ const en: Record<MessageKey, string> = {
   "menu.contact": "Contact us",
   "menu.version": "App version",
   "profile.logout": "Log out",
+  "profile.piLinked": "Signed in with Pi",
+  "profile.linkPiTitle": "Connect your Pi account",
+  "profile.linkPiDesc": "Connect Pi to this account to keep your wardrobe, try-ons and FIT, and sign in with Pi from now on.",
   "profile.delete": "Delete account",
 
   "invite.title": "Try on with friends",

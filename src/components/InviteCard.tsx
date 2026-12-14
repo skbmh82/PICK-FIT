@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "@/lib/i18n/client";
+import { PI_APP_URL } from "@/lib/pi/config";
 
 type Props = { code: string; rewardEnabled: boolean; reward: number; invitedCount: number };
 
@@ -20,7 +21,8 @@ export default function InviteCard({ code, rewardEnabled, reward, invitedCount }
   }
 
   async function share() {
-    const url = `${window.location.origin}/i/${code}`;
+    // 공유 링크는 Pi Browser에서 열리는 PiNet 주소 기준
+    const url = `${PI_APP_URL}/i/${code}`;
     const text = t("invite.shareText");
     if (navigator.share) {
       try { await navigator.share({ title: "PICK FIT", text, url }); return; } catch { /* 취소 → 복사로 */ }

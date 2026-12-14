@@ -16,15 +16,15 @@ export async function proxy(request: NextRequest) {
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
+            request.cookies.set(name, value),
           );
           supabaseResponse = NextResponse.next({ request });
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
+            supabaseResponse.cookies.set(name, value, options),
           );
         },
       },
-    }
+    },
   );
 
   const {
@@ -34,8 +34,23 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // 인증 불필요 경로 (/api/cleanup은 로그인 대신 CRON_SECRET으로 자체 인증)
-  const publicPaths = ["/login", "/signup", "/auth/callback", "/i/", "/privacy", "/terms", "/api/cleanup", "/validation-key.txt"];
+  const publicPaths = [
+    "/login",
+    "/signup",
+    "/auth/callback",
+    "/i/",
+    "/privacy",
+    "/terms",
+    "/api/cleanup",
+    "/validation-key.txt",
+    "/api/auth/pi",
+  ];
   const isPublic = publicPaths.some((p) => pathname.startsWith(p));
+
+  // 배포 환경: 이메일 가입 화면 없음 (Pi 로그인만)
+  if (process.env.NODE_ENV === "production" && pathname.startsWith("/signup")) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
 
   if (!user && !isPublic) {
     return NextResponse.redirect(new URL("/login", request.url));
