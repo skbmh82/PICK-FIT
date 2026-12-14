@@ -24,3 +24,8 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* 하단 고정 탭바: 휴대폰 시스템 바(제스처 막대·뒤로/홈 버튼)와 겹치지 않게 안전 영역만큼 띄움 */
+.safe-area-pb {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
