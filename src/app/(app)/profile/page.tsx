@@ -17,6 +17,7 @@ const PLAN_INFO: Record<string, { label: MessageKey | null; text: string; color:
 
 const MENU: { label: MessageKey; icon: string; tint: string; href?: string; value?: string; toggle?: boolean }[] = [
   { label: "menu.history",  icon: "📋", tint: "bg-sky-50",     href: "/profile/history" },
+  { label: "menu.beta",     icon: "🧪", tint: "bg-fuchsia-50", href: "/beta" },
   { label: "menu.language", icon: "🌐", tint: "bg-violet-50",  toggle: true },
   { label: "menu.privacy",  icon: "🔒", tint: "bg-emerald-50", href: "/privacy" },
   { label: "menu.terms",    icon: "📄", tint: "bg-indigo-50",  href: "/terms" },

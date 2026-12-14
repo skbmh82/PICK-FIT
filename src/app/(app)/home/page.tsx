@@ -87,6 +87,21 @@ export default async function HomePage() {
         bonus14={REWARDS.streak14Bonus}
       />
 
+      {/* 테스트 버전 안내 */}
+      <Link
+        href="/beta"
+        className="flex items-center gap-3 rounded-2xl bg-violet-50 border border-violet-100 px-4 py-3 mb-6"
+      >
+        <span className="text-lg">🧪</span>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-violet-800">{t("beta.banner")}</p>
+          <p className="text-xs text-violet-500">{t("beta.bannerSub")}</p>
+        </div>
+        <svg viewBox="0 0 24 24" className="w-4 h-4 text-violet-300 shrink-0" fill="none" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+        </svg>
+      </Link>
+
       {/* 최근 피팅 */}
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-base font-semibold text-gray-900">{t("home.recent")}</h2>
