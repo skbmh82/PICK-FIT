@@ -65,9 +65,19 @@ export default function FittingHistoryGrid({ tryOns }: { tryOns: TryOn[] }) {
                 />
               </button>
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center gap-1">
-                <p className="text-xl">😢</p>
-                <p className="text-xs text-red-400">{t("history.failed")}</p>
+              <div className="w-full h-full flex flex-col items-center justify-center gap-1 px-3 text-center">
+                {item.status === "expired" ? (
+                  <>
+                    <p className="text-xl">🗂️</p>
+                    <p className="text-xs text-gray-400">{t("history.expired")}</p>
+                    <p className="text-[11px] text-gray-300">{t("history.expiredSub")}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xl">😢</p>
+                    <p className="text-xs text-red-400">{t("history.failed")}</p>
+                  </>
+                )}
               </div>
             )}
           </div>

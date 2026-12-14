@@ -187,6 +187,8 @@ const ko = {
   "history.confirmDelete": "이 피팅 기록을 삭제할까요?",
   "history.uploaded": "직접 업로드",
   "history.failed": "피팅 실패",
+  "history.expired": "보관 기간이 지났어요",
+  "history.expiredSub": "결과 사진은 30일 뒤 자동 삭제돼요",
 
   // 아이템 추가
   "add.title": "아이템 추가",
@@ -522,6 +524,8 @@ const en: Record<MessageKey, string> = {
   "history.confirmDelete": "Delete this try-on?",
   "history.uploaded": "Uploaded",
   "history.failed": "Failed",
+  "history.expired": "Storage period ended",
+  "history.expiredSub": "Results are deleted after 30 days",
 
   "add.title": "Add an item",
   "add.tabUpload": "📷 Photo · Capture",

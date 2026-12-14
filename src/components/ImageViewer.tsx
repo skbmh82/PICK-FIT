@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/client";
 
 type Props = {
@@ -15,6 +15,7 @@ type Props = {
 export default function ImageViewer({ images, index, onIndexChange, onClose }: Props) {
   const { t } = useT();
   const touchStartX = useRef<number | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const hasPrev = index > 0;
   const hasNext = index < images.length - 1;
@@ -39,6 +40,39 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
       document.body.style.overflow = prevOverflow;
     };
   });
+
+  // 저장: 다른 주소(Supabase)의 사진은 <a download>가 무시되므로 직접 받아서 저장
+  // 휴대폰 → 공유 창(사진첩에 저장·메신저 전송), PC/공유 미지원 → 파일 다운로드
+  async function save() {
+    if (saving) return;
+    const url = images[index];
+    setSaving(true);
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
+      const file = new File([blob], `pickfit-${Date.now()}.${ext}`, { type: blob.type || "image/jpeg" });
+      const mobile = window.matchMedia("(pointer: coarse)").matches;
+      if (mobile && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] });
+        return;
+      }
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch (e) {
+      if ((e as Error)?.name === "AbortError") return; // 공유 창을 닫은 경우
+      window.open(url, "_blank", "noopener"); // 마지막 수단: 새 탭으로 열기
+    } finally {
+      setSaving(false);
+    }
+  }
 
   function onTouchStart(e: React.TouchEvent) {
     touchStartX.current = e.touches[0].clientX;
@@ -65,15 +99,13 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
           {images.length > 1 ? `${index + 1} / ${images.length}` : ""}
         </span>
         <div className="flex items-center gap-2">
-          <a
-            href={images[index]}
-            download="pickfit-result.jpg"
-            target="_blank"
-            rel="noreferrer"
-            className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-sm"
+          <button
+            onClick={save}
+            disabled={saving}
+            className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-sm disabled:opacity-60"
           >
-            {t("common.save")}
-          </a>
+            {saving ? "…" : t("common.save")}
+          </button>
           <button onClick={onClose} aria-label={t("common.close")} className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center">
             <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2.2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
