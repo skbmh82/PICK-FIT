@@ -32,7 +32,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // 인증 불필요 경로 (/api/cleanup은 로그인 대신 CRON_SECRET으로 자체 인증)
-  const publicPaths = ["/login", "/signup", "/auth/callback", "/i/", "/privacy", "/terms", "/api/cleanup"];
+  const publicPaths = ["/login", "/signup", "/auth/callback", "/i/", "/privacy", "/terms", "/api/cleanup", "/validation-key.txt"];
   const isPublic = publicPaths.some((p) => pathname.startsWith(p));
 
   if (!user && !isPublic) {
