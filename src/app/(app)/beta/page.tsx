@@ -12,13 +12,15 @@ const ITEMS: { icon: string; title: MessageKey; now: MessageKey; later: MessageK
   { icon: "🖼️", title: "beta.q5", now: "beta.q5Now", later: "beta.q5Later" },
 ];
 
-export default async function BetaPage() {
+export default async function BetaPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const { t } = await getT();
+  // 홈 배지에서 들어오면 홈으로, 프로필 메뉴에서 들어오면 프로필로 돌아감
+  const backHref = (await searchParams).from === "home" ? "/home" : "/profile";
 
   return (
     <div className="px-4 pt-6 pb-6">
       <div className="flex items-center gap-3 mb-5">
-        <Link href="/profile" className="text-gray-400 hover:text-gray-600">
+        <Link href={backHref} className="text-gray-400 hover:text-gray-600">
           <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
           </svg>
