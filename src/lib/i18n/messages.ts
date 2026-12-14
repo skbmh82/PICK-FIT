@@ -324,8 +324,7 @@ const ko = {
 
   // 테스트 버전 안내
   "menu.beta": "테스트 버전 안내",
-  "beta.banner": "지금은 테스트 버전이에요",
-  "beta.bannerSub": "정식 오픈 후 달라지는 점 보기",
+  "beta.badgeLink": "테스트 버전 안내",
   "beta.title": "테스트 버전 안내",
   "beta.badge": "Pi Next 해커톤 · 테스트넷",
   "beta.intro": "지금의 PICK FIT은 Pi Next 해커톤 제출을 위한 테스트 버전이에요. Pi 메인넷에서 정식으로 결제가 열리면 아래처럼 바뀔 예정입니다.",
@@ -653,8 +652,7 @@ const en: Record<MessageKey, string> = {
   "del.errFail": "Something went wrong. Please try again or contact us.",
 
   "menu.beta": "About this test version",
-  "beta.banner": "This is a test version",
-  "beta.bannerSub": "See what changes at full launch",
+  "beta.badgeLink": "Test version info",
   "beta.title": "About this test version",
   "beta.badge": "Pi Next Hackathon · Testnet",
   "beta.intro": "PICK FIT is currently a test build for the Pi Next hackathon. Once payments open on the Pi Mainnet, here's what we plan to change.",

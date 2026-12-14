@@ -31,10 +31,15 @@ export default async function HomePage() {
         <h1 className="text-2xl font-bold text-gray-900">
           PICK<span className="text-violet-600">FIT</span>
         </h1>
-        <Link href="/profile">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-400 to-fuchsia-400 flex items-center justify-center text-white text-sm font-bold">
-            {user?.email?.[0].toUpperCase()}
-          </div>
+        <Link
+          href="/beta"
+          className="inline-flex items-center gap-1 rounded-full bg-violet-50 border border-violet-200 pl-2.5 pr-2 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-100 transition"
+        >
+          <span>🧪</span>
+          {t("beta.badgeLink")}
+          <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-violet-400" fill="none" stroke="currentColor" strokeWidth={2.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+          </svg>
         </Link>
       </div>
 
@@ -86,21 +91,6 @@ export default async function HomePage() {
         bonus7={REWARDS.streak7Bonus}
         bonus14={REWARDS.streak14Bonus}
       />
-
-      {/* 테스트 버전 안내 */}
-      <Link
-        href="/beta"
-        className="flex items-center gap-3 rounded-2xl bg-violet-50 border border-violet-100 px-4 py-3 mb-6"
-      >
-        <span className="text-lg">🧪</span>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-violet-800">{t("beta.banner")}</p>
-          <p className="text-xs text-violet-500">{t("beta.bannerSub")}</p>
-        </div>
-        <svg viewBox="0 0 24 24" className="w-4 h-4 text-violet-300 shrink-0" fill="none" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-        </svg>
-      </Link>
 
       {/* 최근 피팅 */}
       <div className="mb-4 flex items-center justify-between">
