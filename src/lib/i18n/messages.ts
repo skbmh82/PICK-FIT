@@ -5,8 +5,8 @@ export const LANG_COOKIE = "pf_lang";
 
 const ko = {
   // 공통
-  "brand.tagline": "입기 전에 먼저 입어봐!",
-  "meta.title": "PICK FIT — 입기 전에 먼저 입어봐!",
+  "brand.tagline": "사기 전에 먼저 입어봐!",
+  "meta.title": "PICK FIT — 사기 전에 먼저 입어봐!",
   "meta.desc": "AI 가상 피팅 서비스. 사기 전에 먼저 입어봐!",
   "common.seeAll": "전체 보기",
   "common.firstTryOn": "첫 피팅 시작하기",
