@@ -12,9 +12,20 @@ export const REWARDS = {
   streak14Bonus: num(process.env.FIT_STREAK14_BONUS, 25),      // 14일 연속 보너스
   referralReward: num(process.env.FIT_REFERRAL_REWARD, 5),     // 친구 초대 (양쪽)
   referralEnabled: process.env.FIT_REFERRAL_ENABLED === "true", // Pi 로그인 연동 후 켜기
+
+  // 이용권 (Pi 결제)
+  // passMode: "pi" = 하루 무료 없음, Pi 결제 '오늘의 이용권'으로 이용 / "free" = 예전처럼 매일 무료
+  passMode: (process.env.PASS_MODE === "free" ? "free" : "pi") as "pi" | "free",
+  piPassPrice: num(process.env.PI_PASS_PRICE, 0.01),           // 오늘의 이용권 가격 (π) — 해커톤 후 메인넷 운영 시 조정
+  piPassTryOns: num(process.env.PI_PASS_TRYONS, 3),            // 이용권 1장 = 오늘 피팅 횟수
+  welcomeTryOns: num(process.env.WELCOME_TRYONS, 3),           // 가입 환영 피팅권 횟수
+  welcomeDays: num(process.env.WELCOME_DAYS, 7),               // 가입 후 사용 기한(일)
 } as const;
 
-// 이용권 종류 — 지금은 매일 무료. Pi 연동 시 가입 환영(7일) / Pi 결제 이용권 추가
+// 무료 모드일 때만 하루 무료 횟수 적용
+export const dailyFreeLimit = () => (REWARDS.passMode === "free" ? REWARDS.freeTryOnsPerDay : 0);
+
+// 이용권 종류: 매일 무료(무료 모드) / 가입 환영(7일) / Pi 결제 오늘의 이용권
 export type PassKind = "daily_free" | "welcome" | "pi_daily";
 
 // 이름·안내 문구는 번역 키 (src/lib/i18n/messages.ts)
@@ -24,13 +35,33 @@ export const PASS_LABELS: Record<PassKind, { name: MessageKey; emoji: string; re
   pi_daily:   { name: "pass.pi_daily.name",   emoji: "π",  refill: "pass.pi_daily.refill" },
 };
 
-export const CURRENT_PASS_KIND: PassKind = "daily_free";
+export const CURRENT_PASS_KIND: PassKind = REWARDS.passMode === "free" ? "daily_free" : "pi_daily";
+
+// 화면에 보여줄 이용권: 가입 환영 → 오늘의 Pi 이용권 → 매일 무료 순
+// (클라이언트에서는 환경변수가 없으니 서버가 준 mode를 넘겨야 함)
+export function activePass(
+  s: Pick<FitStatus, "welcome_left" | "pi_left" | "daily_free_left">,
+  mode: "pi" | "free" = REWARDS.passMode,
+): {
+  kind: PassKind;
+  left: number;
+  total: number;
+} {
+  if (s.welcome_left > 0) return { kind: "welcome", left: s.welcome_left, total: REWARDS.welcomeTryOns };
+  if (mode === "pi") return { kind: "pi_daily", left: s.pi_left, total: REWARDS.piPassTryOns };
+  return { kind: "daily_free", left: s.daily_free_left, total: REWARDS.freeTryOnsPerDay };
+}
 
 export type FitStatus = {
   balance: number;
   streak: number;
   checked_in_today: boolean;
-  free_left: number;
+  free_left: number;        // 지금 쓸 수 있는 이용권 합계
+  welcome_left: number;     // 가입 환영 피팅권 남은 횟수
+  welcome_until: string | null;
+  pi_left: number;          // 오늘의 이용권 남은 횟수
+  pi_bought_today: boolean;
+  daily_free_left: number;
   global_left: number;
   invite_code: string | null;
 };

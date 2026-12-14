@@ -29,3 +29,45 @@ export async function verifyPiAccessToken(
     return null;
   }
 }
+
+// ── Pi Platform API (서버 API Key 필요: PI_NETWORK_API_KEY, 서버 환경변수로만) ──
+export type PiPaymentDTO = {
+  identifier: string;
+  user_uid: string;
+  amount: number;
+  memo: string;
+  metadata: Record<string, unknown> | null;
+  direction?: string;
+  network?: string;
+  status: {
+    developer_approved: boolean;
+    transaction_verified: boolean;
+    developer_completed: boolean;
+    cancelled: boolean;
+    user_cancelled: boolean;
+  };
+  transaction: { txid: string; verified: boolean; _link: string } | null;
+};
+
+async function piServerApi<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const key = process.env.PI_NETWORK_API_KEY;
+  if (!key) throw new Error("PI_NETWORK_API_KEY is not set");
+  const res = await fetch(`${PI_API}${path}`, {
+    method: init?.method ?? "GET",
+    headers: { Authorization: `Key ${key}`, "Content-Type": "application/json" },
+    body: init?.body ? JSON.stringify(init.body) : undefined,
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Pi API ${init?.method ?? "GET"} ${path} → ${res.status} ${text.slice(0, 300)}`);
+  return (text ? JSON.parse(text) : {}) as T;
+}
+
+export const piGetPayment = (id: string) => piServerApi<PiPaymentDTO>(`/payments/${encodeURIComponent(id)}`);
+export const piApprovePayment = (id: string) =>
+  piServerApi<PiPaymentDTO>(`/payments/${encodeURIComponent(id)}/approve`, { method: "POST" });
+export const piCompletePayment = (id: string, txid: string) =>
+  piServerApi<PiPaymentDTO>(`/payments/${encodeURIComponent(id)}/complete`, { method: "POST", body: { txid } });
+export const piCancelPayment = (id: string) =>
+  piServerApi<PiPaymentDTO>(`/payments/${encodeURIComponent(id)}/cancel`, { method: "POST" });

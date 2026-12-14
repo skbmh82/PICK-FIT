@@ -49,7 +49,7 @@ export default async function BetaPage({ searchParams }: { searchParams: Promise
                 <span className="shrink-0 text-[11px] font-semibold text-gray-500 bg-gray-100 rounded-md px-1.5 py-0.5 h-fit">
                   {t("beta.now")}
                 </span>
-                <p className="text-xs text-gray-500 leading-relaxed">{t(it.now, { n: REWARDS.freeTryOnsPerDay })}</p>
+                <p className="text-xs text-gray-500 leading-relaxed">{t(it.now, { n: REWARDS.welcomeTryOns, d: REWARDS.welcomeDays, p: REWARDS.piPassPrice, m: REWARDS.piPassTryOns })}</p>
               </div>
               <div className="flex gap-2">
                 <span className="shrink-0 text-[11px] font-semibold text-violet-700 bg-violet-100 rounded-md px-1.5 py-0.5 h-fit">

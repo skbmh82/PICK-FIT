@@ -2,7 +2,8 @@
 
 import { startTryOn, getLastPersonPhoto } from "@/lib/tryon/actions";
 import { getMyFitStatus, type MyFitStatus } from "@/lib/rewards/actions";
-import { PASS_LABELS, CURRENT_PASS_KIND } from "@/lib/rewards/config";
+import { PASS_LABELS, activePass } from "@/lib/rewards/config";
+import BuyPassButton from "@/components/BuyPassButton";
 import { useT } from "@/lib/i18n/client";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -32,6 +33,9 @@ function FittingNewInner() {
       .catch(() => {});
   }, []);
 
+  const pass = status ? activePass(status, status.pass_mode) : null;
+  const canBuy = status ? status.pass_mode === "pi" : false;
+  const refreshStatus = () => getMyFitStatus().then(setStatus).catch(() => {});
   const soldOut = status ? status.global_left <= 0 : false;
   const needFit = status ? status.free_left <= 0 : false;
   const enoughFit = status ? status.balance >= status.fit_cost : false;
@@ -121,10 +125,10 @@ function FittingNewInner() {
       />
 
       {/* 오늘 남은 피팅 / FIT */}
-      {status && (
+      {status && pass && (
         <div className="mb-4 flex items-center justify-between rounded-2xl border border-gray-100 bg-white px-4 py-3 text-sm">
           <span className="text-gray-600">
-            {PASS_LABELS[CURRENT_PASS_KIND].emoji} {t(PASS_LABELS[CURRENT_PASS_KIND].name)}{" "}
+            {PASS_LABELS[pass.kind].emoji} {t(PASS_LABELS[pass.kind].name)}{" "}
             {needFit ? (
               <b className="text-gray-400">{t("pass.usedUp")}</b>
             ) : (
@@ -134,6 +138,15 @@ function FittingNewInner() {
           <span className="text-gray-600">
             💎 <b className="text-fuchsia-600">{status.balance}</b> FIT
           </span>
+        </div>
+      )}
+
+      {status && needFit && !soldOut && canBuy && (
+        <div className="mb-3 rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3">
+          <p className="mb-2 text-sm text-violet-700">
+            {t("buy.offer", { price: status.pi_price, n: status.pi_tryons })}
+          </p>
+          <BuyPassButton price={status.pi_price} tryOns={status.pi_tryons} onBought={refreshStatus} />
         </div>
       )}
 

@@ -11,7 +11,13 @@ export type CheckInResult =
   | { ok: true; streak: number; daily: number; bonus: number; balance: number }
   | { ok: false; error: string; already?: boolean };
 
-export type MyFitStatus = FitStatus & { fit_cost: number; free_limit: number };
+export type MyFitStatus = FitStatus & {
+  fit_cost: number;
+  free_limit: number;
+  pass_mode: "pi" | "free";
+  pi_price: number;
+  pi_tryons: number;
+};
 
 // 클라이언트 화면용: 설정값(비용·무료 횟수)도 함께 전달 (서버 환경변수 기준)
 export async function getMyFitStatus(): Promise<MyFitStatus | null> {
@@ -19,7 +25,14 @@ export async function getMyFitStatus(): Promise<MyFitStatus | null> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
   const status = await getFitStatus(user.id);
-  return { ...status, fit_cost: REWARDS.fitPerExtraTryOn, free_limit: REWARDS.freeTryOnsPerDay };
+  return {
+    ...status,
+    fit_cost: REWARDS.fitPerExtraTryOn,
+    free_limit: REWARDS.freeTryOnsPerDay,
+    pass_mode: REWARDS.passMode,
+    pi_price: REWARDS.piPassPrice,
+    pi_tryons: REWARDS.piPassTryOns,
+  };
 }
 
 export async function checkIn(): Promise<CheckInResult> {

@@ -1,21 +1,25 @@
 // 서버 전용 (admin 클라이언트 사용) — 클라이언트 컴포넌트에서 import 금지
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { REWARDS, type FitStatus } from "./config";
+import { REWARDS, dailyFreeLimit, type FitStatus } from "./config";
 
 export async function getFitStatus(userId: string): Promise<FitStatus> {
-  const { data, error } = await supabaseAdmin.rpc("fit_status", {
+  const { data, error } = await supabaseAdmin.rpc("fit_status_v2", {
     p_user: userId,
-    p_free_limit: REWARDS.freeTryOnsPerDay,
     p_global_limit: REWARDS.globalTryOnsPerDay,
+    p_welcome_count: REWARDS.welcomeTryOns,
+    p_welcome_days: REWARDS.welcomeDays,
+    p_daily_free: dailyFreeLimit(),
   });
   if (error || !data) {
-    console.error("[rewards] fit_status failed:", error?.message);
-    return { balance: 0, streak: 0, checked_in_today: false, free_left: 0, global_left: 0, invite_code: null };
+    console.error("[rewards] fit_status_v2 failed:", error?.message);
+    return {
+      balance: 0, streak: 0, checked_in_today: false, free_left: 0, welcome_left: 0, welcome_until: null,
+      pi_left: 0, pi_bought_today: false, daily_free_left: 0, global_left: 0, invite_code: null,
+    };
   }
   const s = data as FitStatus;
   return { ...s, balance: Number(s.balance) };
 }
-
 export const REF_COOKIE = "pf_ref";
 
 // 로그인/가입 직후 호출: 초대 링크로 들어온 쿠키가 있으면 초대 관계 연결 (로그인 방식과 무관)

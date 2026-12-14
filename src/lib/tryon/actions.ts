@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { REWARDS } from "@/lib/rewards/config";
+import { REWARDS, dailyFreeLimit } from "@/lib/rewards/config";
 import { getFitStatus, failTryOn } from "@/lib/rewards/server";
 import { getT } from "@/lib/i18n/server";
 import { listAll, signUrl, signUrls, storageUrl } from "@/lib/storage";
@@ -89,13 +89,15 @@ export async function startTryOn(formData: FormData) {
 
   // 한도 확인 + (필요 시) FIT 차감 + try_on 생성을 DB에서 한 번에 처리
   const { supabaseAdmin } = await import("@/lib/supabase/admin");
-  const { data: reserved, error: dbError } = await supabaseAdmin.rpc("reserve_tryon", {
+  const { data: reserved, error: dbError } = await supabaseAdmin.rpc("reserve_tryon_v2", {
     p_user: user.id,
     p_garment: garmentId,
     p_use_fit: useFit,
-    p_free_limit: REWARDS.freeTryOnsPerDay,
     p_global_limit: REWARDS.globalTryOnsPerDay,
     p_fit_cost: REWARDS.fitPerExtraTryOn,
+    p_welcome_count: REWARDS.welcomeTryOns,
+    p_welcome_days: REWARDS.welcomeDays,
+    p_daily_free: dailyFreeLimit(),
   });
   if (dbError || !reserved) {
     console.error("[tryon] reserve failed:", dbError?.message);

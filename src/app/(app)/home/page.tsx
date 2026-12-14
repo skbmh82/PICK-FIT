@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import CheckInCard from "@/components/CheckInCard";
 import { getFitStatus } from "@/lib/rewards/server";
-import { REWARDS, CURRENT_PASS_KIND } from "@/lib/rewards/config";
+import { REWARDS, activePass } from "@/lib/rewards/config";
 import { getT } from "@/lib/i18n/server";
 import { signUrls } from "@/lib/storage";
 
@@ -23,6 +23,7 @@ export default async function HomePage() {
   ]);
   const signed = await signUrls((rawTryOns ?? []).map((r) => r.result_url), user!.id);
   const tryOns = rawTryOns?.map((r, i) => ({ ...r, result_url: signed[i] }));
+  const pass = activePass(fit);
 
   return (
     <div className="px-4 pt-6 pb-4">
@@ -83,9 +84,15 @@ export default async function HomePage() {
         balance={fit.balance}
         streak={fit.streak}
         checkedInToday={fit.checked_in_today}
-        passKind={CURRENT_PASS_KIND}
-        passLeft={fit.free_left}
-        passTotal={REWARDS.freeTryOnsPerDay}
+        passKind={pass.kind}
+        passLeft={pass.left}
+        passTotal={pass.total}
+        welcomeUntil={fit.welcome_until}
+        buy={
+          REWARDS.passMode === "pi" && fit.free_left <= 0
+            ? { price: REWARDS.piPassPrice, tryOns: REWARDS.piPassTryOns }
+            : undefined
+        }
         fitCost={REWARDS.fitPerExtraTryOn}
         daily={REWARDS.dailyCheckIn}
         bonus7={REWARDS.streak7Bonus}

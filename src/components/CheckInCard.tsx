@@ -4,6 +4,15 @@ import { checkIn } from "@/lib/rewards/actions";
 import { PASS_LABELS, type PassKind } from "@/lib/rewards/config";
 import { useT } from "@/lib/i18n/client";
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import BuyPassButton from "./BuyPassButton";
+
+// 마감일까지 남은 일수 (KST 날짜 기준, 오늘 마감 = 0)
+function daysUntil(iso: string) {
+  const kst = (d: Date) => new Date(d.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+  const diff = Date.parse(kst(new Date(iso))) - Date.parse(kst(new Date()));
+  return Math.max(0, Math.round(diff / 86400_000));
+}
 
 type Props = {
   balance: number;
@@ -12,6 +21,8 @@ type Props = {
   passKind: PassKind;
   passLeft: number;
   passTotal: number;
+  welcomeUntil?: string | null; // 가입 환영 이용권 마감일
+  buy?: { price: number; tryOns: number }; // 다 쓰면 오늘의 이용권 구매
   fitCost: number;
   daily: number;
   bonus7: number;
@@ -20,6 +31,7 @@ type Props = {
 
 export default function CheckInCard(props: Props) {
   const { t } = useT();
+  const router = useRouter();
   const [balance, setBalance] = useState(props.balance);
   const [streak, setStreak] = useState(props.streak);
   const [done, setDone] = useState(props.checkedInToday);
@@ -72,7 +84,16 @@ export default function CheckInCard(props: Props) {
           {passEmpty ? (
             <>
               <p className="mt-2 text-lg font-extrabold text-gray-300 leading-tight">{t("pass.empty")}</p>
-              <p className="mt-1 text-[11px] text-gray-400 leading-snug">{t(pass.refill)}</p>
+              {props.buy ? (
+                <BuyPassButton
+                  className="mt-2"
+                  price={props.buy.price}
+                  tryOns={props.buy.tryOns}
+                  onBought={() => router.refresh()}
+                />
+              ) : (
+                <p className="mt-1 text-[11px] text-gray-400 leading-snug">{t(pass.refill)}</p>
+              )}
             </>
           ) : (
             <>
@@ -89,6 +110,11 @@ export default function CheckInCard(props: Props) {
                   />
                 ))}
               </div>
+              {props.passKind === "welcome" && props.welcomeUntil && (
+                <p className="mt-2 text-[11px] text-gray-400">
+                  {t("pass.welcome.dday", { d: daysUntil(props.welcomeUntil) })}
+                </p>
+              )}
             </>
           )}
         </div>

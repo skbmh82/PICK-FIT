@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { PASS_LABELS, CURRENT_PASS_KIND } from "@/lib/rewards/config";
+import { PASS_LABELS, type PassKind } from "@/lib/rewards/config";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import Link from "next/link";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -76,19 +77,40 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       .from("tryon_charges")
       .select("id, charge_type, refunded, created_at")
       .eq("user_id", user!.id)
-      .eq("charge_type", "free")
+      .in("charge_type", ["free", "welcome", "pi_daily"])
       .order("created_at", { ascending: false })
       .limit(100);
-    const pass = PASS_LABELS[CURRENT_PASS_KIND];
     for (const c of charges ?? []) {
+      const kind: PassKind = c.charge_type === "free" ? "daily_free" : (c.charge_type as PassKind);
+      const pass = PASS_LABELS[kind];
       entries.push({
         id: `ch-${c.id}`,
         at: c.created_at,
-        icon: "🎟️",
+        icon: pass.emoji,
         title: t("activity.passUsed", { name: t(pass.name) }),
         sub: c.refunded ? t("activity.passReturned") : undefined,
         amount: c.refunded ? t("activity.returned") : t("activity.minusOne"),
         tone: c.refunded ? "muted" : "minus",
+      });
+    }
+
+    // Pi 결제 내역 (pi_payments는 RLS로 막혀 있어 서버 권한으로 본인 것만 조회)
+    const { data: buys } = await supabaseAdmin
+      .from("pi_payments")
+      .select("payment_id, amount, tryons, completed_at")
+      .eq("user_id", user!.id)
+      .eq("status", "completed")
+      .order("completed_at", { ascending: false })
+      .limit(50);
+    for (const b of buys ?? []) {
+      entries.push({
+        id: `pi-${b.payment_id}`,
+        at: b.completed_at,
+        icon: "π",
+        title: t("activity.piBought"),
+        sub: t("activity.piBoughtSub", { n: b.tryons }),
+        amount: `−${Number(b.amount)}π`,
+        tone: "minus",
       });
     }
   }

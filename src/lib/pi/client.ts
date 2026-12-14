@@ -7,11 +7,21 @@ type AuthResult = {
   accessToken: string;
   user: { uid: string; username?: string };
 };
+type PiPayment = { identifier: string; transaction?: { txid: string } | null };
 type PiSdk = {
   init: (opts: { version: string; sandbox?: boolean }) => void;
+  createPayment: (
+    data: { amount: number; memo: string; metadata: Record<string, unknown> },
+    callbacks: {
+      onReadyForServerApproval: (paymentId: string) => void;
+      onReadyForServerCompletion: (paymentId: string, txid: string) => void;
+      onCancel: (paymentId: string) => void;
+      onError: (error: Error, payment?: PiPayment) => void;
+    },
+  ) => void;
   authenticate: (
     scopes: string[],
-    onIncompletePaymentFound: (payment: unknown) => void,
+    onIncompletePaymentFound: (payment: PiPayment) => void,
   ) => Promise<AuthResult>;
 };
 
@@ -68,11 +78,12 @@ export function isPiBrowser() {
 export async function piSignIn(
   timeoutMs = 60_000,
 ): Promise<{ ok: true; isNew: boolean } | { ok: false; error: string }> {
+  let incomplete: PiPayment | null = null;
   try {
     const Pi = await loadPi();
     const auth = await Promise.race([
-      Pi.authenticate([...PI_SCOPES], () => {
-        // 미완료 결제 처리는 결제 기능을 붙일 때 서버로 넘김
+      Pi.authenticate([...PI_SCOPES], (p) => {
+        incomplete = p; // 로그인 세션이 생긴 뒤 서버로 넘김
       }),
       new Promise<never>((_, rej) =>
         setTimeout(() => rej(new Error("timeout")), timeoutMs),
@@ -85,8 +96,90 @@ export async function piSignIn(
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return { ok: false, error: data.error ?? "server" };
+    if (incomplete) await resolveIncomplete(incomplete);
     return { ok: true, isNew: !!data.isNew };
   } catch (e) {
     return { ok: false, error: (e as Error).message || "unknown" };
+  }
+}
+
+// ── 결제 (사용자 → 앱) ──
+
+async function payApi(body: Record<string, string>) {
+  const res = await fetch("/api/pi/payments", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? "server");
+  return data as { ok: true; status: string };
+}
+
+// 끝나지 않은 예전 결제: 서버가 완료하거나 취소 (안 하면 새 결제가 막힘)
+async function resolveIncomplete(p: PiPayment) {
+  try {
+    await payApi({ action: "incomplete", paymentId: p.identifier });
+  } catch (e) {
+    console.error("[pi] 미완료 결제 처리 실패", e);
+  }
+}
+
+// 결제 전에 이번 화면에서 Pi 인증을 한 번 해 둬야 함 (payments 권한)
+let authed: Promise<void> | null = null;
+function ensureAuth(Pi: PiSdk) {
+  if (!authed) {
+    authed = Pi.authenticate([...PI_SCOPES], (p) => {
+      void resolveIncomplete(p);
+    }).then(
+      () => undefined,
+      (e) => {
+        authed = null;
+        throw e;
+      },
+    );
+  }
+  return authed;
+}
+
+export type BuyResult = { ok: true } | { ok: false; error: "cancelled" | "failed" | "not_pi_browser" };
+
+// 오늘의 이용권 결제: 금액·상품은 서버에서 다시 검증함
+export async function buyDailyPass(amount: number, memo: string): Promise<BuyResult> {
+  if (!PI_SANDBOX && !isPiBrowser()) return { ok: false, error: "not_pi_browser" };
+  try {
+    const Pi = await loadPi();
+    await ensureAuth(Pi);
+    return await new Promise<BuyResult>((resolve) => {
+      Pi.createPayment(
+        { amount, memo, metadata: { product: "daily_pass" } },
+        {
+          onReadyForServerApproval: (paymentId) => {
+            payApi({ action: "approve", paymentId }).catch((e) => {
+              console.error("[pi] 승인 실패", e);
+              resolve({ ok: false, error: "failed" });
+            });
+          },
+          onReadyForServerCompletion: (paymentId, txid) => {
+            payApi({ action: "complete", paymentId, txid }).then(
+              () => resolve({ ok: true }),
+              (e) => {
+                console.error("[pi] 완료 처리 실패", e);
+                resolve({ ok: false, error: "failed" });
+              },
+            );
+          },
+          onCancel: () => resolve({ ok: false, error: "cancelled" }),
+          onError: (e, payment) => {
+            console.error("[pi] 결제 오류", e);
+            if (payment) void resolveIncomplete(payment);
+            resolve({ ok: false, error: "failed" });
+          },
+        },
+      );
+    });
+  } catch (e) {
+    console.error("[pi] 결제 시작 실패", e);
+    return { ok: false, error: "failed" };
   }
 }
