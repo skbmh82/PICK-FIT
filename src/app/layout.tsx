@@ -36,7 +36,16 @@ export default async function RootLayout({
     <html
       lang={lang}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        {/* Pi Browser 감지 → html.pi-browser (하단 시스템 바 여백 보정, globals.css). 화면 그리기 전에 실행 */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(/PiBrowser/i.test(navigator.userAgent)||/\\.pinet\\.com$/.test(location.hostname))document.documentElement.classList.add("pi-browser")}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col">
         <I18nProvider lang={lang}>{children}</I18nProvider>
       </body>

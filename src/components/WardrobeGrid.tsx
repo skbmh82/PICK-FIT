@@ -80,7 +80,7 @@ export default function WardrobeGrid({ garments }: { garments: Garment[] }) {
       {editing && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-end justify-center" onClick={() => !isPending && setEditing(null)}>
           <div
-            className="w-full max-w-lg bg-white rounded-t-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+            className="w-full max-w-lg bg-white rounded-t-3xl p-5 pb-[max(1.25rem,var(--safe-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-gray-200" />

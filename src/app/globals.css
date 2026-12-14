@@ -25,7 +25,14 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-/* 하단 고정 탭바: 휴대폰 시스템 바(제스처 막대·뒤로/홈 버튼)와 겹치지 않게 안전 영역만큼 띄움 */
+/* 하단 고정 요소: 휴대폰 시스템 바(제스처 막대·뒤로/홈 버튼)와 겹치지 않게 안전 영역만큼 띄움
+   Pi Browser는 화면을 시스템 바 아래까지 그리면서 safe-area 값을 0으로 줘서 최소 48px를 강제 */
+:root {
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+html.pi-browser {
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 48px);
+}
 .safe-area-pb {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: var(--safe-bottom);
 }

@@ -375,7 +375,7 @@ export default function AddPage() {
             </div>
           </div>
 
-          <div className="flex gap-3 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shrink-0">
+          <div className="flex gap-3 px-4 pt-3 pb-[max(1rem,var(--safe-bottom))] shrink-0">
             <button
               onClick={() => finishCrop(null)}
               className="flex-1 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-sm font-semibold"
