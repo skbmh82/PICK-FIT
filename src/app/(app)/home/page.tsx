@@ -26,15 +26,11 @@ export default async function HomePage() {
 
   return (
     <div className="px-4 pt-6 pb-4">
-      {/* 헤더 */}
-      <div className="mt-2 mb-1">
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">
+      {/* 헤더: 로고 + 테스트 버전 안내 (배너 바로 위) */}
+      <div className="flex items-center justify-between gap-2 mt-2 mb-3">
+        <h1 className="text-4xl font-extrabold tracking-tight text-gray-900">
           PICK<span className="text-violet-600">FIT</span>
         </h1>
-      </div>
-
-      {/* 테스트 버전 안내 */}
-      <div className="flex justify-end mb-2">
         <Link
           href="/beta?from=home"
           className="inline-flex items-center gap-1 rounded-full bg-violet-50 border border-violet-200 pl-2.5 pr-2 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-100 transition"
