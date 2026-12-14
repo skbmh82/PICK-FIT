@@ -15,7 +15,7 @@ type Props = {
 export default function ImageViewer({ images, index, onIndexChange, onClose }: Props) {
   const { t } = useT();
   const touchStartX = useRef<number | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState<"save" | "share" | null>(null);
 
   const hasPrev = index > 0;
   const hasNext = index < images.length - 1;
@@ -41,24 +41,33 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
     };
   });
 
-  // 저장: 다른 주소(Supabase)의 사진은 <a download>가 무시되므로 직접 받아서 저장
-  // 휴대폰 → 공유 창(사진첩에 저장·메신저 전송), PC/공유 미지원 → 파일 다운로드
-  async function save() {
-    if (saving) return;
-    const url = images[index];
-    setSaving(true);
+  // 다른 주소(Supabase)의 사진은 <a download>가 무시되므로 직접 받아서 파일로 만듦
+  async function loadFile() {
+    const res = await fetch(images[index]);
+    if (!res.ok) throw new Error(String(res.status));
+    const blob = await res.blob();
+    const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
+    return new File([blob], `pickfit-${Date.now()}.${ext}`, { type: blob.type || "image/jpeg" });
+  }
+
+  // 아이폰은 다운로드하면 '파일' 앱으로 가서, 사진첩 저장은 공유 창의 '이미지 저장'으로만 가능
+  const isIOS =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.userAgent.includes("Mac") && navigator.maxTouchPoints > 1);
+  const canShareFiles = typeof navigator.canShare === "function";
+
+  async function run(kind: "save" | "share") {
+    if (busy) return;
+    setBusy(kind);
     try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(String(res.status));
-      const blob = await res.blob();
-      const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
-      const file = new File([blob], `pickfit-${Date.now()}.${ext}`, { type: blob.type || "image/jpeg" });
-      const mobile = window.matchMedia("(pointer: coarse)").matches;
-      if (mobile && navigator.canShare?.({ files: [file] })) {
+      const file = await loadFile();
+      const viaShare = kind === "share" || isIOS;
+      if (viaShare && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] });
         return;
       }
-      const href = URL.createObjectURL(blob);
+      // 다운로드: 안드로이드는 갤러리의 'Download' 앨범, PC는 다운로드 폴더
+      const href = URL.createObjectURL(file);
       const a = document.createElement("a");
       a.href = href;
       a.download = file.name;
@@ -68,9 +77,9 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
       setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch (e) {
       if ((e as Error)?.name === "AbortError") return; // 공유 창을 닫은 경우
-      window.open(url, "_blank", "noopener"); // 마지막 수단: 새 탭으로 열기
+      window.open(images[index], "_blank", "noopener"); // 마지막 수단: 새 탭으로 열기
     } finally {
-      setSaving(false);
+      setBusy(null);
     }
   }
 
@@ -100,12 +109,21 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
         </span>
         <div className="flex items-center gap-2">
           <button
-            onClick={save}
-            disabled={saving}
+            onClick={() => run("save")}
+            disabled={busy !== null}
             className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-sm disabled:opacity-60"
           >
-            {saving ? "…" : t("common.save")}
+            {busy === "save" ? "…" : t("common.save")}
           </button>
+          {canShareFiles && (
+            <button
+              onClick={() => run("share")}
+              disabled={busy !== null}
+              className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-sm disabled:opacity-60"
+            >
+              {busy === "share" ? "…" : t("common.share")}
+            </button>
+          )}
           <button onClick={onClose} aria-label={t("common.close")} className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center">
             <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2.2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
