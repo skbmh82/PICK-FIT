@@ -12,7 +12,7 @@ export const PRIVACY: Record<"ko" | "en", LegalDoc> = {
       {
         h: "1. 수집하는 개인정보",
         body: [
-          "- 계정 정보: Pi Network 사용자 식별자(UID) 및 사용자명 (Pi 로그인 시), 이메일 주소 (이메일 로그인 시)",
+          "- 계정 정보: Pi Network 사용자 식별자(UID) 및 사용자명 (이메일 주소는 수집하지 않습니다)",
           "- 업로드 이미지: 가상 피팅을 위해 직접 올린 본인 전신 사진, 옷(상품) 이미지",
           "- 생성 이미지: AI 가상 피팅 결과 이미지",
           "- 이용 기록: 피팅 내역, 출석 기록, FIT 적립·사용 내역, 친구 초대 기록, Pi 결제 내역(결제 ID·거래 ID·금액)",
@@ -92,7 +92,7 @@ export const PRIVACY: Record<"ko" | "en", LegalDoc> = {
       {
         h: "1. Information We Collect",
         body: [
-          "- Account information: Pi Network user identifier (UID) and username (when signing in with Pi), email address (when signing in with email)",
+          "- Account information: Pi Network user identifier (UID) and username (we do not collect email addresses)",
           "- Uploaded images: full-body photos of yourself and clothing (product) images you upload for virtual try-on",
           "- Generated images: AI virtual try-on results",
           "- Usage records: try-on history, attendance, FIT earning/spending history, referral records, Pi payment records (payment ID, transaction ID, amount)",
