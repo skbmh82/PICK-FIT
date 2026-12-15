@@ -18,6 +18,7 @@ export const REWARDS = {
   passMode: (process.env.PASS_MODE === "free" ? "free" : "pi") as "pi" | "free",
   piPassPrice: num(process.env.PI_PASS_PRICE, 0.01),           // 오늘의 이용권 가격 (π) — 해커톤 후 메인넷 운영 시 조정
   piPassTryOns: num(process.env.PI_PASS_TRYONS, 3),            // 이용권 1장 = 오늘 피팅 횟수
+  piPassPerDay: 1,                                             // 1인 하루 구매 가능 횟수 (많은 사람이 써 보도록)
   welcomeTryOns: num(process.env.WELCOME_TRYONS, 3),           // 가입 환영 피팅권 횟수
   welcomeDays: num(process.env.WELCOME_DAYS, 7),               // 가입 후 사용 기한(일)
 } as const;

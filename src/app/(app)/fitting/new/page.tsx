@@ -34,7 +34,7 @@ function FittingNewInner() {
   }, []);
 
   const pass = status ? activePass(status, status.pass_mode) : null;
-  const canBuy = status ? status.pass_mode === "pi" : false;
+  const canBuy = status ? status.pass_mode === "pi" && !status.pi_bought_today : false;
   const refreshStatus = () => getMyFitStatus().then(setStatus).catch(() => {});
   const soldOut = status ? status.global_left <= 0 : false;
   const needFit = status ? status.free_left <= 0 : false;

@@ -142,7 +142,7 @@ function ensureAuth(Pi: PiSdk) {
   return authed;
 }
 
-export type BuyResult = { ok: true } | { ok: false; error: "cancelled" | "failed" | "not_pi_browser" };
+export type BuyResult = { ok: true } | { ok: false; error: "cancelled" | "failed" | "not_pi_browser" | "limit" };
 
 // 오늘의 이용권 결제: 금액·상품은 서버에서 다시 검증함
 export async function buyDailyPass(amount: number, memo: string): Promise<BuyResult> {
@@ -157,7 +157,7 @@ export async function buyDailyPass(amount: number, memo: string): Promise<BuyRes
           onReadyForServerApproval: (paymentId) => {
             payApi({ action: "approve", paymentId }).catch((e) => {
               console.error("[pi] 승인 실패", e);
-              resolve({ ok: false, error: "failed" });
+              resolve({ ok: false, error: (e as Error).message === "daily_limit" ? "limit" : "failed" });
             });
           },
           onReadyForServerCompletion: (paymentId, txid) => {

@@ -89,10 +89,11 @@ export default async function HomePage() {
         passTotal={pass.total}
         welcomeUntil={fit.welcome_until}
         buy={
-          REWARDS.passMode === "pi" && fit.free_left <= 0
+          REWARDS.passMode === "pi" && fit.free_left <= 0 && !fit.pi_bought_today
             ? { price: REWARDS.piPassPrice, tryOns: REWARDS.piPassTryOns }
             : undefined
         }
+        boughtToday={fit.pi_bought_today}
         fitCost={REWARDS.fitPerExtraTryOn}
         daily={REWARDS.dailyCheckIn}
         bonus7={REWARDS.streak7Bonus}

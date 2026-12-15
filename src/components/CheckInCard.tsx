@@ -23,6 +23,7 @@ type Props = {
   passTotal: number;
   welcomeUntil?: string | null; // 가입 환영 이용권 마감일
   buy?: { price: number; tryOns: number }; // 다 쓰면 오늘의 이용권 구매
+  boughtToday?: boolean; // 오늘 이미 구매함 (하루 1번)
   fitCost: number;
   daily: number;
   bonus7: number;
@@ -92,7 +93,9 @@ export default function CheckInCard(props: Props) {
                   onBought={() => router.refresh()}
                 />
               ) : (
-                <p className="mt-1 text-[11px] text-gray-400 leading-snug">{t(pass.refill)}</p>
+                <p className="mt-1 text-[11px] text-gray-400 leading-snug">
+                  {t(props.passKind === "pi_daily" && props.boughtToday ? "pass.pi_daily.tomorrow" : pass.refill)}
+                </p>
               )}
             </>
           ) : (

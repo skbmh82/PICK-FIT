@@ -46,6 +46,19 @@ export async function approvePiPayment(userId: string, paymentId: string): Promi
     .maybeSingle();
   if (existing && existing.user_id !== userId) return { ok: false, error: "payment_owner_mismatch", status: 403 };
   if (!existing) {
+    // 1인 하루 구매 횟수 제한 (KST): 넘으면 Pi 결제 자체를 취소
+    const { data: kst } = await supabaseAdmin.rpc("kst_today");
+    const { count } = await supabaseAdmin
+      .from("pi_payments")
+      .select("payment_id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("status", "completed")
+      .eq("day", kst);
+    if ((count ?? 0) >= REWARDS.piPassPerDay) {
+      await piCancelPayment(paymentId).catch((e) => console.error("[pi] 한도 초과 결제 취소 실패", e));
+      return { ok: false, error: "daily_limit", status: 409 };
+    }
+
     const { error } = await supabaseAdmin.from("pi_payments").insert({
       payment_id: paymentId,
       user_id: userId,
