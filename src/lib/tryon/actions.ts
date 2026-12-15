@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { REWARDS, dailyFreeLimit } from "@/lib/rewards/config";
 import { getFitStatus, failTryOn } from "@/lib/rewards/server";
 import { getT } from "@/lib/i18n/server";
-import { listAll, signUrl, signUrls, storageUrl } from "@/lib/storage";
+import { listAll, pathFromPublicUrl, removeFiles, signUrl, signUrls, storageUrl } from "@/lib/storage";
 
 
 
@@ -17,6 +17,17 @@ export async function deleteTryOn(tryOnId: string) {
   if (!user) return { error: t("err.login") };
 
   const { supabaseAdmin } = await import("@/lib/supabase/admin");
+  // 진행 중인 피팅은 지우지 않음 (실패 시 이용권 환불 처리가 꼬이지 않게)
+  const { data: row } = await supabaseAdmin
+    .from("try_ons")
+    .select("status, result_url, created_at")
+    .eq("id", tryOnId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!row) return { error: t("err.deleteFailed") };
+  const recent = Date.now() - Date.parse(row.created_at) < 10 * 60_000; // 10분 넘게 멈춘 건 지울 수 있게
+  if ((row.status === "processing" || row.status === "pending") && recent) return { error: t("err.deleteProcessing") };
+
   const { error } = await supabaseAdmin
     .from("try_ons")
     .delete()
@@ -24,7 +35,13 @@ export async function deleteTryOn(tryOnId: string) {
     .eq("user_id", user.id);
 
   if (error) return { error: t("err.deleteFailed") };
+
+  // 결과 사진 파일도 함께 삭제 (본인 폴더 것만)
+  const path = pathFromPublicUrl(row.result_url);
+  if (path && path.startsWith(`${user.id}/`)) await removeFiles([path]).catch(() => 0);
+
   revalidatePath("/fitting");
+  revalidatePath("/home");
 }
 
 // 가장 최근에 올린 전신 사진 (다음 피팅에 그대로 쓰기 위함). 30일 지나면 자동 삭제되어 null

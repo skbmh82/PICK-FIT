@@ -27,7 +27,7 @@ export default async function HomePage() {
 
   return (
     <div className="px-4 pt-6 pb-4">
-      {/* 헤더: 로고 + 테스트 버전 안내 (배너 바로 위) */}
+      {/* 헤더: 로고 + 베타 버전 안내 (배너 바로 위) */}
       <div className="flex items-center justify-between gap-2 mt-2 mb-3">
         <h1 className="text-4xl font-extrabold tracking-tight text-gray-900">
           PICK<span className="text-violet-600">FIT</span>

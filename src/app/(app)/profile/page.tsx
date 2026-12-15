@@ -14,7 +14,8 @@ const PLAN_INFO: Record<
   string,
   { label: MessageKey | null; text: string; color: string }
 > = {
-  free: { label: "plan.free", text: "", color: "text-gray-600 bg-gray-100" },
+  // 해커톤 기간 무료 사용자 = 베타 테스터 (정식 오픈 후 '무료 플랜' 등으로 조정)
+  free: { label: "plan.beta", text: "", color: "text-violet-700 bg-violet-50" },
   basic: { label: null, text: "Basic", color: "text-violet-700 bg-violet-100" },
   pro: { label: null, text: "Pro", color: "text-fuchsia-700 bg-fuchsia-100" },
 };
