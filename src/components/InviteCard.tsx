@@ -8,16 +8,11 @@ type Props = { code: string; rewardEnabled: boolean; reward: number; invitedCoun
 
 export default function InviteCard({ code, rewardEnabled, reward, invitedCount }: Props) {
   const { t } = useT();
-  const [copied, setCopied] = useState<"" | "code" | "link">("");
+  const [copied, setCopied] = useState<"" | "link">("");
 
-  function flash(kind: "code" | "link") {
+  function flash(kind: "link") {
     setCopied(kind);
     setTimeout(() => setCopied(""), 2000);
-  }
-
-  async function copyCode() {
-    await navigator.clipboard.writeText(code.toUpperCase());
-    flash("code");
   }
 
   async function share() {
@@ -93,20 +88,7 @@ export default function InviteCard({ code, rewardEnabled, reward, invitedCount }
           </div>
         </div>
 
-        {/* 초대 코드 (티켓 스타일) + 공유 */}
-        <button
-          onClick={copyCode}
-          className="w-full grid grid-cols-[3rem_1fr_3rem] sm:grid-cols-[4.5rem_1fr_4.5rem] items-center gap-1 rounded-xl px-3 sm:px-4 py-3 mb-2.5 hover:bg-amber-100/50 transition"
-        >
-          <span className="text-[11px] leading-tight text-gray-400 text-left">{t("invite.myCode")}</span>
-          <b className="text-center whitespace-nowrap font-black text-gray-600 text-lg tracking-[0.2em] pl-[0.2em] sm:text-2xl sm:tracking-[0.5em] sm:pl-[0.5em]">
-            {code.toUpperCase()}
-          </b>
-          <span className="text-[11px] font-semibold text-amber-700 text-right">
-            {copied === "code" ? t("common.copied") : t("common.copy")}
-          </span>
-        </button>
-
+        {/* 초대 링크 공유 (링크에 초대 코드가 들어 있음) */}
         <button
           onClick={share}
           className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-violet-900 text-sm font-bold shadow-md shadow-amber-300 transition active:scale-[0.99]"
