@@ -100,6 +100,9 @@ const ko = {
   "home.recent": "최근 피팅",
   "home.empty": "아직 피팅 기록이 없어요",
   "home.emptySub": "아이템을 추가하고 입어봐요!",
+  "sample.title": "샘플 옷으로 바로 입어보기",
+  "sample.sub": "옷 사진이 없어도 괜찮아요. 하나 고르고 내 사진만 올리면 끝!",
+  "sample.alt": "샘플 옷",
 
   // 이용권
   "pass.daily_free.name": "오늘의 무료 이용권",
@@ -476,6 +479,9 @@ const en: Record<MessageKey, string> = {
   "home.recent": "Recent fits",
   "home.empty": "No try-ons yet",
   "home.emptySub": "Add an item and try it on!",
+  "sample.title": "Try on a sample right now",
+  "sample.sub": "No clothing photo? No problem. Pick one and just add your photo!",
+  "sample.alt": "Sample clothing",
 
   "pass.daily_free.name": "Daily Free Pass",
   "pass.daily_free.refill": "Refills at midnight (KST)",

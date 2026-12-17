@@ -78,6 +78,40 @@ export async function addGarmentByUrl(formData: FormData) {
   redirect(destination === "wardrobe" ? "/wardrobe" : `/fitting/new?garmentId=${data.id}`);
 }
 
+// 샘플 옷으로 바로 피팅: 옷장에 같은 샘플이 있으면 그걸 쓰고, 없으면 추가
+export async function addSampleGarment(sampleId: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { t } = await getT();
+  if (!user) redirect("/login");
+
+  const { SAMPLE_GARMENTS, SAMPLE_BASE } = await import("@/lib/samples");
+  const sample = SAMPLE_GARMENTS.find((s) => s.id === sampleId);
+  if (!sample) return { error: t("err.saveItem") };
+  const imageUrl = SAMPLE_BASE + sample.file;
+
+  const { data: existing } = await supabase
+    .from("garments")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("image_url", imageUrl)
+    .limit(1)
+    .maybeSingle();
+
+  let garmentId = existing?.id as string | undefined;
+  if (!garmentId) {
+    const { data, error } = await supabase
+      .from("garments")
+      .insert({ user_id: user.id, image_url: imageUrl, shop_name: "PICK FIT", category: sample.category })
+      .select("id")
+      .single();
+    if (error) return { error: t("err.saveItem") };
+    garmentId = data.id;
+  }
+
+  redirect(`/fitting/new?garmentId=${garmentId}`);
+}
+
 export async function addGarmentByUpload(formData: FormData) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import CheckInCard from "@/components/CheckInCard";
+import SampleGarments from "@/components/SampleGarments";
 import { getFitStatus } from "@/lib/rewards/server";
 import { REWARDS, activePass } from "@/lib/rewards/config";
 import { getT } from "@/lib/i18n/server";
@@ -78,6 +79,9 @@ export default async function HomePage() {
           </div>
         </div>
       </Link>
+
+      {/* 첫 피팅 전: 샘플 옷으로 바로 체험 */}
+      {(!tryOns || tryOns.length === 0) && <SampleGarments className="mb-6" />}
 
       {/* 출석 체크 + FIT */}
       <CheckInCard

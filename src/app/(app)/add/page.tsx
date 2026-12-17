@@ -4,6 +4,7 @@ import { useState, useRef, useTransition, useEffect, useSyncExternalStore } from
 import { addGarmentByUrl, addGarmentByUpload } from "@/lib/garments/actions";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
+import SampleGarments from "@/components/SampleGarments";
 
 type Tab = "url" | "upload";
 type SelRect = { x: number; y: number; w: number; h: number };
@@ -404,6 +405,9 @@ export default function AddPage() {
           </button>
           <h1 className="text-lg font-bold text-gray-900">{t("add.title")}</h1>
         </div>
+
+        {/* 옷 사진이 없으면 샘플로 바로 */}
+        <SampleGarments className="mb-6" />
 
         {/* 탭 */}
         <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
