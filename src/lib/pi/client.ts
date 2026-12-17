@@ -23,7 +23,21 @@ type PiSdk = {
     scopes: string[],
     onIncompletePaymentFound: (payment: PiPayment) => void,
   ) => Promise<AuthResult>;
+  // 네이티브 유틸 (Pi Browser 전용, 없으면 undefined)
+  openUrlInSystemBrowser?: (url: string) => Promise<unknown>;
 };
+
+// Pi Browser 안에서 주소를 휴대폰 기본 브라우저로 열기 (iframe이라 새 탭·다운로드가 막힘)
+export async function openInSystemBrowser(url: string): Promise<boolean> {
+  try {
+    const Pi = await loadPi();
+    if (typeof Pi.openUrlInSystemBrowser !== "function") return false;
+    await Pi.openUrlInSystemBrowser(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 declare global {
   interface Window {

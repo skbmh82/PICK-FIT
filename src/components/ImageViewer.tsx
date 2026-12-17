@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/client";
+import { isPiBrowser, openInSystemBrowser } from "@/lib/pi/client";
 
 type Props = {
   images: string[];
@@ -16,6 +17,7 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
   const { t } = useT();
   const touchStartX = useRef<number | null>(null);
   const [busy, setBusy] = useState<"save" | "share" | null>(null);
+  const [note, setNote] = useState(""); // 저장 안내 (Pi Browser)
 
   const hasPrev = index > 0;
   const hasNext = index < images.length - 1;
@@ -59,6 +61,15 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
   async function run(kind: "save" | "share") {
     if (busy) return;
     setBusy(kind);
+    setNote("");
+    // Pi Browser: 앱이 iframe 안이고 허용된 주소와만 통신 가능 → 파일 받기·다운로드가 막힘
+    // → 휴대폰 기본 브라우저로 사진을 열어 길게 눌러 저장
+    if (kind === "save" && isPiBrowser()) {
+      const opened = await openInSystemBrowser(images[index]);
+      setNote(t(opened ? "viewer.savePi" : "viewer.saveHold"));
+      setBusy(null);
+      return;
+    }
     try {
       const file = await loadFile();
       const viaShare = kind === "share" || isIOS;
@@ -166,7 +177,13 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
         )}
       </div>
 
-      <p className="text-center text-xs text-white/50 py-3 shrink-0">{t("viewer.hint")}</p>
+      {note ? (
+        <p className="text-center text-sm font-semibold text-amber-300 px-4 py-3 shrink-0" onClick={(e) => e.stopPropagation()}>
+          {note}
+        </p>
+      ) : (
+        <p className="text-center text-xs text-white/50 py-3 shrink-0">{t("viewer.hint")}</p>
+      )}
     </div>
   );
 }

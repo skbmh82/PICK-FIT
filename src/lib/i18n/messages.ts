@@ -196,6 +196,8 @@ const ko = {
 
   // 이미지 뷰어
   "viewer.hint": "옆으로 넘겨 다른 사진 보기 · 배경을 누르면 닫기",
+  "viewer.savePi": "기본 브라우저에서 사진이 열려요. 사진을 길게 눌러 '이미지 저장'을 선택하세요",
+  "viewer.saveHold": "사진을 길게 눌러 저장하거나 화면을 캡처해 주세요",
 
   // 옷장
   "wardrobe.title": "내 옷장",
@@ -585,6 +587,8 @@ const en: Record<MessageKey, string> = {
   "result.networkError": "Network error",
 
   "viewer.hint": "Swipe for other photos · Tap outside to close",
+  "viewer.savePi": "The photo opens in your phone's browser. Long-press it and choose 'Save image'",
+  "viewer.saveHold": "Long-press the photo to save it, or take a screenshot",
 
   "wardrobe.title": "My Closet",
   "cat.all": "All",
