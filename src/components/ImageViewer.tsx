@@ -18,6 +18,13 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
   const touchStartX = useRef<number | null>(null);
   const [busy, setBusy] = useState<"save" | "share" | null>(null);
   const [note, setNote] = useState(""); // 저장 안내 (Pi Browser)
+  const [guide, setGuide] = useState(false); // Pi Browser 저장 방법 안내 창
+
+  async function openForSave() {
+    setGuide(false);
+    const opened = await openInSystemBrowser(images[index]);
+    if (!opened) setNote(t("viewer.saveHold"));
+  }
 
   const hasPrev = index > 0;
   const hasNext = index < images.length - 1;
@@ -64,9 +71,9 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
     setNote("");
     // Pi Browser: 앱이 iframe 안이고 허용된 주소와만 통신 가능 → 파일 받기·다운로드가 막힘
     // → 휴대폰 기본 브라우저로 사진을 열어 길게 눌러 저장
+    // (열리면 화면이 바뀌어 안내를 못 보므로, 먼저 방법을 보여 주고 '사진 열기'로 진행)
     if (kind === "save" && isPiBrowser()) {
-      const opened = await openInSystemBrowser(images[index]);
-      setNote(t(opened ? "viewer.savePi" : "viewer.saveHold"));
+      setGuide(true);
       setBusy(null);
       return;
     }
@@ -176,6 +183,32 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
           </button>
         )}
       </div>
+
+      {guide && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/60 px-6" onClick={(e) => { e.stopPropagation(); setGuide(false); }}>
+          <div className="w-full max-w-xs rounded-2xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
+            <p className="text-base font-bold text-gray-900 mb-3">📥 {t("viewer.guideTitle")}</p>
+            <ol className="space-y-2 mb-5">
+              {(["viewer.guide1", "viewer.guide2", "viewer.guide3"] as const).map((k, i) => (
+                <li key={k} className="flex items-start gap-2.5 text-sm text-gray-700">
+                  <span className="w-5 h-5 shrink-0 rounded-full bg-violet-600 text-white text-[11px] font-bold flex items-center justify-center mt-0.5">
+                    {i + 1}
+                  </span>
+                  {t(k)}
+                </li>
+              ))}
+            </ol>
+            <div className="flex gap-2">
+              <button onClick={() => setGuide(false)} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600">
+                {t("common.cancel")}
+              </button>
+              <button onClick={openForSave} className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-bold">
+                {t("viewer.guideOpen")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {note ? (
         <p className="text-center text-sm font-semibold text-amber-300 px-4 py-3 shrink-0" onClick={(e) => e.stopPropagation()}>

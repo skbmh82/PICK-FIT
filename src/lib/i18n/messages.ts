@@ -196,7 +196,11 @@ const ko = {
 
   // 이미지 뷰어
   "viewer.hint": "옆으로 넘겨 다른 사진 보기 · 배경을 누르면 닫기",
-  "viewer.savePi": "기본 브라우저에서 사진이 열려요. 사진을 길게 눌러 '이미지 저장'을 선택하세요",
+  "viewer.guideTitle": "사진 저장 방법",
+  "viewer.guide1": "사진이 새 화면으로 열려요",
+  "viewer.guide2": "사진을 길게 눌러 '이미지 저장'을 선택하세요",
+  "viewer.guide3": "저장 후 뒤로 가기를 누르면 돌아와요",
+  "viewer.guideOpen": "사진 열기",
   "viewer.saveHold": "사진을 길게 눌러 저장하거나 화면을 캡처해 주세요",
 
   // 옷장
@@ -587,7 +591,11 @@ const en: Record<MessageKey, string> = {
   "result.networkError": "Network error",
 
   "viewer.hint": "Swipe for other photos · Tap outside to close",
-  "viewer.savePi": "The photo opens in your phone's browser. Long-press it and choose 'Save image'",
+  "viewer.guideTitle": "How to save the photo",
+  "viewer.guide1": "The photo opens on a new screen",
+  "viewer.guide2": "Long-press the photo and choose 'Save image'",
+  "viewer.guide3": "Tap back to return when you're done",
+  "viewer.guideOpen": "Open photo",
   "viewer.saveHold": "Long-press the photo to save it, or take a screenshot",
 
   "wardrobe.title": "My Closet",
