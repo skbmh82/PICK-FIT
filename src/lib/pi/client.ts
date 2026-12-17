@@ -92,7 +92,11 @@ export async function piSignIn(
     const res = await fetch("/api/auth/pi", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accessToken: auth.accessToken }),
+      // ref: 초대 링크(/i/코드 → /login?ref=코드)로 들어온 경우 — 쿠키가 막힌 환경 대비
+      body: JSON.stringify({
+        accessToken: auth.accessToken,
+        ref: new URLSearchParams(location.search).get("ref") ?? undefined,
+      }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return { ok: false, error: data.error ?? "server" };

@@ -8,8 +8,12 @@ export async function GET(
   { params }: { params: Promise<{ code: string }> },
 ) {
   const { code } = await params;
-  const res = NextResponse.redirect(new URL("/login", request.url));
-  if (/^[a-z0-9]{4,32}$/i.test(code)) {
+  const valid = /^[a-z0-9]{4,32}$/i.test(code);
+  // ?ref= : Pi Browser 밖에서 열린 경우 로그인 화면이 초대 링크를 그대로 안내할 수 있게
+  const res = NextResponse.redirect(
+    new URL(valid ? `/login?ref=${code.toLowerCase()}` : "/login", request.url),
+  );
+  if (valid) {
     res.cookies.set(REF_COOKIE, code.toLowerCase(), {
       httpOnly: true,
       // Pi Browser(pinet.com 안 iframe)에서도 전달되도록 배포 환경은 SameSite=None; Secure

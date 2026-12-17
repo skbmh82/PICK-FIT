@@ -89,7 +89,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "session_failed" }, { status: 500 });
   }
 
-  if (isNew) await attachReferralFromCookie(userId);
+  if (isNew) {
+    const ref = typeof body?.ref === "string" && /^[a-z0-9]{4,32}$/i.test(body.ref) ? body.ref.toLowerCase() : undefined;
+    await attachReferralFromCookie(userId, ref);
+  }
 
   return NextResponse.json({ ok: true, isNew });
 }

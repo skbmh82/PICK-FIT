@@ -23,10 +23,11 @@ export async function getFitStatus(userId: string): Promise<FitStatus> {
 export const REF_COOKIE = "pf_ref";
 
 // 로그인/가입 직후 호출: 초대 링크로 들어온 쿠키가 있으면 초대 관계 연결 (로그인 방식과 무관)
-export async function attachReferralFromCookie(userId: string) {
+// fallbackCode: 쿠키가 없을 때 쓸 초대 코드 (로그인 요청에 함께 온 ?ref= 값)
+export async function attachReferralFromCookie(userId: string, fallbackCode?: string) {
   const { cookies } = await import("next/headers");
   const store = await cookies();
-  const code = store.get(REF_COOKIE)?.value;
+  const code = store.get(REF_COOKIE)?.value ?? fallbackCode;
   if (!code) return;
   const { data, error } = await supabaseAdmin.rpc("attach_referral", { p_referee: userId, p_code: code });
   if (error) console.error("[rewards] attach_referral failed:", error.message);
