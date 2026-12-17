@@ -39,6 +39,7 @@ export async function proxy(request: NextRequest) {
     "/signup",
     "/auth/callback",
     "/i/",
+    "/samples/", // 샘플 옷 이미지 — AI 서버(Replicate)가 로그인 없이 내려받음
     "/privacy",
     "/terms",
     "/api/cleanup",
