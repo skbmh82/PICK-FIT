@@ -1,6 +1,25 @@
-// 화면 문구 (한국어 = 기준). 영어는 같은 키를 모두 가져야 함 → 누락 시 타입 오류
-export type Lang = "ko" | "en";
-export const LANGS: Lang[] = ["ko", "en"];
+// 화면 문구 (한국어 = 기준). 다른 언어는 같은 키를 모두 가져야 함 → 누락 시 타입 오류
+import { vi } from "./locales/vi";
+import { zh } from "./locales/zh";
+import { id } from "./locales/id";
+import { ja } from "./locales/ja";
+import { th } from "./locales/th";
+import { hi } from "./locales/hi";
+import { fil } from "./locales/fil";
+
+export const LANGS = ["ko", "en", "vi", "zh", "id", "ja", "th", "hi", "fil"] as const;
+export type Lang = (typeof LANGS)[number];
+export const LANG_NAMES: Record<Lang, string> = {
+  ko: "한국어",
+  en: "English",
+  vi: "Tiếng Việt",
+  zh: "简体中文",
+  id: "Bahasa Indonesia",
+  ja: "日本語",
+  th: "ไทย",
+  hi: "हिन्दी",
+  fil: "Filipino",
+};
 export const LANG_COOKIE = "pf_lang";
 
 const ko = {
@@ -792,19 +811,36 @@ const en: Record<MessageKey, string> = {
   "beta.note": "The current pass system, prices and subscription plans may change based on testing. We'll announce any changes before launch. Your feedback helps a lot 🙏",
 };
 
-export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { ko, en };
+export type Messages = Record<MessageKey, string>;
+
+export const MESSAGES: Record<Lang, Messages> = { ko, en, vi, zh, id, ja, th, hi, fil };
 
 export type TFunc = (key: MessageKey, vars?: Record<string, string | number>) => string;
 
 export function makeT(lang: Lang): TFunc {
   const dict = MESSAGES[lang];
   return (key, vars) => {
-    let s: string = dict[key] ?? MESSAGES.ko[key] ?? key;
+    let s: string = dict[key] ?? MESSAGES.en[key] ?? key;
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
     return s;
   };
 }
 
 export function isLang(v: unknown): v is Lang {
-  return v === "ko" || v === "en";
+  return typeof v === "string" && (LANGS as readonly string[]).includes(v);
 }
+
+// 브라우저 언어(Accept-Language) → 지원 언어. 없으면 영어
+export function pickLang(accept: string): Lang {
+  for (const part of accept.toLowerCase().split(",")) {
+    const code = part.split(";")[0].trim();
+    const base = code.split("-")[0];
+    if (base === "tl" || base === "fil") return "fil";
+    if (base === "in") return "id";
+    if (isLang(base)) return base;
+  }
+  return "en";
+}
+
+// 약관·개인정보처리방침은 한국어/영어 두 가지만 있음
+export const legalLang = (lang: Lang): "ko" | "en" => (lang === "ko" ? "ko" : "en");
