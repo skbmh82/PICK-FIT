@@ -7,6 +7,11 @@ import { REWARDS, activePass } from "@/lib/rewards/config";
 import { getT } from "@/lib/i18n/server";
 import { signUrls } from "@/lib/storage";
 
+// 마감까지 남은 일수 (요청 시점 기준, 서버에서 한 번 계산)
+function daysLeft(until: string) {
+  return Math.max(0, Math.ceil((new Date(until).getTime() - Date.now()) / 86_400_000));
+}
+
 export default async function HomePage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -25,6 +30,8 @@ export default async function HomePage() {
   const signed = await signUrls((rawTryOns ?? []).map((r) => r.result_url), user!.id);
   const tryOns = rawTryOns?.map((r, i) => ({ ...r, result_url: signed[i] }));
   const pass = activePass(fit);
+  // 가입 환영권 남은 일수 (당일 마감이면 0)
+  const welcomeDays = fit.welcome_until ? daysLeft(fit.welcome_until) : null;
 
   return (
     <div className="px-4 pt-6 pb-4">
@@ -80,8 +87,35 @@ export default async function HomePage() {
         </div>
       </Link>
 
-      {/* 첫 피팅 전: 샘플 옷으로 바로 체험 */}
-      {(!tryOns || tryOns.length === 0) && <SampleGarments className="mb-6" />}
+      {/* 첫 피팅 전: 무료 피팅 안내 + 3단계 + 샘플 옷으로 바로 체험 */}
+      {(!tryOns || tryOns.length === 0) && (
+        <div className="mb-6">
+          <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-fuchsia-50 border border-amber-200 p-4 mb-3">
+            {pass.left > 0 && (
+              <p className="text-base font-extrabold text-gray-900">
+                🎁 {t("first.free", { n: pass.left })}
+                {pass.kind === "welcome" && welcomeDays !== null && (
+                  <span className="ml-1.5 align-middle text-[11px] font-bold text-white bg-fuchsia-500 rounded-full px-2 py-0.5">
+                    D-{welcomeDays}
+                  </span>
+                )}
+              </p>
+            )}
+            <p className="text-xs text-gray-500 mt-0.5 mb-3">{t("first.sub")}</p>
+            <ol className="grid grid-cols-3 gap-2">
+              {(["first.step1", "first.step2", "first.step3"] as const).map((k, i) => (
+                <li key={k} className="rounded-xl bg-white/80 px-2 py-2.5 text-center">
+                  <span className="block text-xl mb-1">{["👚", "🧍", "✨"][i]}</span>
+                  <span className="block text-[11px] font-semibold text-gray-700 leading-tight">
+                    {i + 1}. {t(k)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <SampleGarments />
+        </div>
+      )}
 
       {/* 출석 체크 + FIT */}
       <CheckInCard
