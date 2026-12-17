@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { logout } from "@/lib/auth/actions";
 import { getFitStatus, getInviteCode } from "@/lib/rewards/server";
 import InviteCard from "@/components/InviteCard";
+import InviteCodeInput from "@/components/InviteCodeInput";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import LanguageToggle from "@/components/LanguageToggle";
 import PiLoginButton from "@/components/PiLoginButton";
 import { REWARDS } from "@/lib/rewards/config";
@@ -60,6 +62,11 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
+// 가입 후 n일 이내인지 (요청 시점 기준)
+function isWithinDays(iso: string, days: number) {
+  return Date.now() - new Date(iso).getTime() < days * 86_400_000;
+}
+
 export default async function ProfilePage() {
   const supabase = await createClient();
   const {
@@ -73,6 +80,7 @@ export default async function ProfilePage() {
     { count: doneCount },
     fit,
     { count: invitedCount },
+    { count: referredCount },
   ] = await Promise.all([
     getT(),
     supabase
@@ -95,7 +103,15 @@ export default async function ProfilePage() {
       .select("*", { count: "exact", head: true })
       .eq("referrer_id", user!.id)
       .eq("status", "completed"),
+    // 내가 초대받은 기록 (있으면 코드 입력칸 숨김) — RLS 우회 위해 관리자 조회
+    supabaseAdmin
+      .from("referrals")
+      .select("*", { count: "exact", head: true })
+      .eq("referee_id", user!.id),
   ]);
+  // 초대 코드 입력: 가입 7일 이내 + 아직 초대받지 않은 사람
+  const canEnterCode =
+    (referredCount ?? 0) === 0 && !!profile?.created_at && isWithinDays(profile.created_at, 7);
   const inviteCode = fit.invite_code ?? (await getInviteCode(user!.id));
 
   // 표시 이름: Pi 사용자 이름 우선 (Pi 로그인 계정은 이메일이 내부용 주소라 보여주지 않음)
@@ -188,6 +204,7 @@ export default async function ProfilePage() {
             reward={REWARDS.referralReward}
             invitedCount={invitedCount ?? 0}
           />
+          {canEnterCode && <InviteCodeInput />}
         </>
       )}
 

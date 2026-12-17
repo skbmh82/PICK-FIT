@@ -95,6 +95,11 @@ export default function InviteCard({ code, rewardEnabled, reward, invitedCount }
         >
           {copied === "link" ? t("invite.linkCopied") : t("invite.share")}
         </button>
+        {/* 링크 대신 코드로 알려 줄 때 (친구가 프로필에서 입력) */}
+        <p className="mt-2.5 text-center text-xs text-gray-500">
+          {t("invite.myCode")}{" "}
+          <b className="select-all font-black tracking-[0.2em] text-gray-700">{code.toUpperCase()}</b>
+        </p>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { REWARDS, type FitStatus } from "./config";
-import { getFitStatus } from "./server";
+import { getFitStatus, completeReferral } from "./server";
 import { getT } from "@/lib/i18n/server";
 
 export type CheckInResult =
@@ -33,6 +33,39 @@ export async function getMyFitStatus(): Promise<MyFitStatus | null> {
     pi_price: REWARDS.piPassPrice,
     pi_tryons: REWARDS.piPassTryOns,
   };
+}
+
+// 친구 초대 코드 직접 입력 (링크가 끊긴 경우 대비) — 가입 7일 이내, 본인 코드 불가, 1회만 (DB 함수에서 검사)
+export async function enterInviteCode(code: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const supabase = await createClient();
+  const { t } = await getT();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: t("err.login") };
+
+  const clean = (code ?? "").trim().toLowerCase();
+  if (!/^[a-z0-9]{4,32}$/.test(clean)) return { ok: false, error: t("invite.err.invalid_code") };
+
+  const { data, error } = await supabaseAdmin.rpc("attach_referral", { p_referee: user.id, p_code: clean });
+  if (error || !data) {
+    console.error("[rewards] attach_referral failed:", error?.message);
+    return { ok: false, error: t("invite.err.fail") };
+  }
+  if (!data.ok) {
+    const reason = ["invalid_code", "self", "not_new_user", "already_referred"].includes(data.reason) ? data.reason : "fail";
+    return { ok: false, error: t(`invite.err.${reason}` as "invite.err.fail") };
+  }
+
+  // 이미 첫 피팅을 끝낸 사람이면 바로 초대 완료 처리 (보상 지급)
+  const { count } = await supabaseAdmin
+    .from("try_ons")
+    .select("*", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .eq("status", "done");
+  if ((count ?? 0) > 0) await completeReferral(user.id);
+
+  revalidatePath("/profile");
+  revalidatePath("/home");
+  return { ok: true };
 }
 
 export async function checkIn(): Promise<CheckInResult> {
