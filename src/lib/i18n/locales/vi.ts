@@ -102,6 +102,9 @@ export const vi: Messages = {
   "sample.title": "Thử ngay đồ mẫu",
   "sample.sub": "Không có ảnh quần áo? Không sao. Chọn một món và thêm ảnh của bạn!",
   "sample.alt": "Quần áo mẫu",
+  "sample.previewTitle": "Kết quả thử đồ của người mẫu",
+  "sample.previewSub": "AI sẽ mặc đồ cho bạn như thế này. Thử với ảnh của bạn nhé?",
+  "sample.tryMine": "👗 Thử với ảnh của tôi",
 
   "pass.daily_free.name": "Vé miễn phí hằng ngày",
   "pass.daily_free.refill": "Làm mới lúc nửa đêm (giờ Hàn Quốc)",
@@ -151,6 +154,7 @@ export const vi: Messages = {
   "fitnew.tip3": "Mặc đồ ôm vừa người khi chụp",
   "fitnew.uploadPrompt": "Tải ảnh toàn thân lên",
   "fitnew.formats": "JPG, PNG · tối đa 10MB",
+  "fitnew.reassure": "Ảnh selfie qua gương cũng được · Ảnh của bạn chỉ dùng để thử đồ",
   "fitnew.savedPhoto": "Dùng ảnh lần trước",
   "fitnew.changePhoto": "Đổi ảnh",
   "fitnew.needFitEnough": "Bạn đã dùng hết vé. Có thể thử thêm với {cost} FIT.",

@@ -102,6 +102,9 @@ export const hi: Messages = {
   "sample.title": "अभी सैंपल ट्राई करें",
   "sample.sub": "कपड़ों की फ़ोटो नहीं है? कोई बात नहीं। एक चुनें और अपनी फ़ोटो जोड़ें!",
   "sample.alt": "सैंपल कपड़ा",
+  "sample.previewTitle": "सैंपल मॉडल का ट्राई-ऑन",
+  "sample.previewSub": "AI ऐसे कपड़े पहनाता है। अब अपनी फ़ोटो से आज़माएँ?",
+  "sample.tryMine": "👗 मेरी फ़ोटो से ट्राई करें",
 
   "pass.daily_free.name": "डेली फ़्री पास",
   "pass.daily_free.refill": "आधी रात (कोरिया समय) को फिर भरता है",
@@ -151,6 +154,7 @@ export const hi: Messages = {
   "fitnew.tip3": "फ़ोटो में फ़िटेड कपड़े पहनें",
   "fitnew.uploadPrompt": "पूरी बॉडी की फ़ोटो अपलोड करें",
   "fitnew.formats": "JPG, PNG · अधिकतम 10MB",
+  "fitnew.reassure": "आईने वाली सेल्फ़ी भी चलेगी · आपकी फ़ोटो सिर्फ़ ट्राई-ऑन के लिए इस्तेमाल होती है",
   "fitnew.savedPhoto": "पिछली फ़ोटो इस्तेमाल हो रही है",
   "fitnew.changePhoto": "फ़ोटो बदलें",
   "fitnew.needFitEnough": "आपके सभी पास इस्तेमाल हो चुके हैं। {cost} FIT से और ट्राई कर सकते हैं।",

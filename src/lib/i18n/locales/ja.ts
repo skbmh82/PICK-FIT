@@ -102,6 +102,9 @@ export const ja: Messages = {
   "sample.title": "サンプルを今すぐ試着",
   "sample.sub": "服の写真がなくても大丈夫。1つ選んで自分の写真を追加するだけ！",
   "sample.alt": "サンプルの服",
+  "sample.previewTitle": "サンプルモデルの試着結果",
+  "sample.previewSub": "AIはこんなふうに着せてくれます。自分の写真でも試してみませんか？",
+  "sample.tryMine": "👗 自分の写真で試着する",
 
   "pass.daily_free.name": "毎日無料チケット",
   "pass.daily_free.refill": "毎日0時（韓国時間）に補充",
@@ -151,6 +154,7 @@ export const ja: Messages = {
   "fitnew.tip3": "体にフィットした服で撮影",
   "fitnew.uploadPrompt": "全身写真をアップロード",
   "fitnew.formats": "JPG、PNG · 10MBまで",
+  "fitnew.reassure": "鏡越しの自撮りもOK · 写真は試着にのみ使われます",
   "fitnew.savedPhoto": "前回の写真を使用中",
   "fitnew.changePhoto": "写真を変更",
   "fitnew.needFitEnough": "チケットを使い切りました。{cost} FITで追加試着できます。",

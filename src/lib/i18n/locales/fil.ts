@@ -102,6 +102,9 @@ export const fil: Messages = {
   "sample.title": "Isukat ang sample ngayon",
   "sample.sub": "Walang larawan ng damit? Okay lang. Pumili ng isa at idagdag ang larawan mo!",
   "sample.alt": "Sample na damit",
+  "sample.previewTitle": "Try-on ng sample na modelo",
+  "sample.previewSub": "Ganito magsuot ng damit ang AI. Subukan mo na gamit ang sarili mong larawan?",
+  "sample.tryMine": "👗 Subukan gamit ang larawan ko",
 
   "pass.daily_free.name": "Daily Free Pass",
   "pass.daily_free.refill": "Napupuno ulit tuwing hatinggabi (oras sa Korea)",
@@ -151,6 +154,7 @@ export const fil: Messages = {
   "fitnew.tip3": "Magsuot ng fitted na damit sa larawan",
   "fitnew.uploadPrompt": "Mag-upload ng full-body na larawan",
   "fitnew.formats": "JPG, PNG · hanggang 10MB",
+  "fitnew.reassure": "Puwede rin ang mirror selfie · Sa try-on lang ginagamit ang larawan mo",
   "fitnew.savedPhoto": "Ginagamit ang huling larawan mo",
   "fitnew.changePhoto": "Palitan ang larawan",
   "fitnew.needFitEnough": "Nagamit mo na lahat ng pass. Puwede ka pang mag-try on gamit ang {cost} FIT.",

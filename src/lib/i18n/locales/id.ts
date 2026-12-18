@@ -102,6 +102,9 @@ export const id: Messages = {
   "sample.title": "Coba contoh sekarang",
   "sample.sub": "Tidak punya foto pakaian? Tidak masalah. Pilih satu lalu tambahkan fotomu!",
   "sample.alt": "Contoh pakaian",
+  "sample.previewTitle": "Hasil coba model contoh",
+  "sample.previewSub": "Begini cara AI memakaikan pakaian. Coba dengan fotomu sendiri?",
+  "sample.tryMine": "👗 Coba dengan fotoku",
 
   "pass.daily_free.name": "Tiket Gratis Harian",
   "pass.daily_free.refill": "Terisi ulang tengah malam (waktu Korea)",
@@ -151,6 +154,7 @@ export const id: Messages = {
   "fitnew.tip3": "Pakai baju yang pas di badan saat difoto",
   "fitnew.uploadPrompt": "Unggah foto seluruh badan",
   "fitnew.formats": "JPG, PNG · maks 10MB",
+  "fitnew.reassure": "Selfie di cermin juga bisa · Fotomu hanya dipakai untuk mencoba",
   "fitnew.savedPhoto": "Memakai foto terakhir",
   "fitnew.changePhoto": "Ganti foto",
   "fitnew.needFitEnough": "Tiketmu sudah habis. Kamu bisa coba lagi dengan {cost} FIT.",

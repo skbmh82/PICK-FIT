@@ -103,6 +103,7 @@ function FittingNewInner() {
             <p className="text-4xl mb-3">🧍</p>
             <p className="text-sm font-medium text-gray-600">{t("fitnew.uploadPrompt")}</p>
             <p className="text-xs text-gray-400 mt-1">{t("fitnew.formats")}</p>
+            <p className="text-xs font-semibold text-violet-500 mt-3 px-4">🔒 {t("fitnew.reassure")}</p>
           </div>
         )}
       </div>

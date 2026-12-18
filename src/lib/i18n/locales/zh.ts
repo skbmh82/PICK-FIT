@@ -102,6 +102,9 @@ export const zh: Messages = {
   "sample.title": "马上试穿样品",
   "sample.sub": "没有衣服照片？没关系。选一件，再加上你的照片就行！",
   "sample.alt": "样品衣服",
+  "sample.previewTitle": "样品模特试穿效果",
+  "sample.previewSub": "AI 会这样帮你试穿。用你自己的照片试试吧？",
+  "sample.tryMine": "👗 用我的照片试穿",
 
   "pass.daily_free.name": "每日免费券",
   "pass.daily_free.refill": "每天午夜（韩国时间）刷新",
@@ -151,6 +154,7 @@ export const zh: Messages = {
   "fitnew.tip3": "拍照时穿贴身的衣服",
   "fitnew.uploadPrompt": "上传全身照",
   "fitnew.formats": "JPG、PNG · 最大 10MB",
+  "fitnew.reassure": "对镜自拍也可以 · 你的照片只用于试穿",
   "fitnew.savedPhoto": "使用上次的照片",
   "fitnew.changePhoto": "更换照片",
   "fitnew.needFitEnough": "券已用完。可用 {cost} FIT 继续试穿。",

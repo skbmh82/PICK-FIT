@@ -102,6 +102,9 @@ export const th: Messages = {
   "sample.title": "ลองชุดตัวอย่างได้เลย",
   "sample.sub": "ไม่มีรูปเสื้อผ้า? ไม่เป็นไร เลือกหนึ่งชุดแล้วเพิ่มรูปของคุณ!",
   "sample.alt": "ชุดตัวอย่าง",
+  "sample.previewTitle": "ผลลองชุดของนายแบบตัวอย่าง",
+  "sample.previewSub": "AI ใส่ชุดให้แบบนี้ ลองด้วยรูปของคุณเองไหม?",
+  "sample.tryMine": "👗 ลองด้วยรูปของฉัน",
 
   "pass.daily_free.name": "บัตรฟรีรายวัน",
   "pass.daily_free.refill": "เติมใหม่ตอนเที่ยงคืน (เวลาเกาหลี)",
@@ -151,6 +154,7 @@ export const th: Messages = {
   "fitnew.tip3": "ใส่เสื้อผ้าพอดีตัวตอนถ่าย",
   "fitnew.uploadPrompt": "อัปโหลดรูปเต็มตัว",
   "fitnew.formats": "JPG, PNG · สูงสุด 10MB",
+  "fitnew.reassure": "เซลฟี่หน้ากระจกก็ได้ · รูปของคุณใช้เพื่อลองชุดเท่านั้น",
   "fitnew.savedPhoto": "ใช้รูปครั้งก่อน",
   "fitnew.changePhoto": "เปลี่ยนรูป",
   "fitnew.needFitEnough": "บัตรของคุณหมดแล้ว ลองเพิ่มได้ด้วย {cost} FIT",

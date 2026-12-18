@@ -127,6 +127,9 @@ const ko = {
   "sample.title": "샘플 옷으로 바로 입어보기",
   "sample.sub": "옷 사진이 없어도 괜찮아요. 하나 고르고 내 사진만 올리면 끝!",
   "sample.alt": "샘플 옷",
+  "sample.previewTitle": "샘플 모델 피팅 결과",
+  "sample.previewSub": "AI가 이렇게 입혀 줘요. 이제 내 사진으로 입어 볼까요?",
+  "sample.tryMine": "👗 내 사진으로 입어 보기",
 
   // 이용권
   "pass.daily_free.name": "오늘의 무료 이용권",
@@ -180,6 +183,7 @@ const ko = {
   "fitnew.tip3": "몸에 붙는 옷을 입은 사진을 사용하세요",
   "fitnew.uploadPrompt": "전신 사진을 업로드하세요",
   "fitnew.formats": "JPG, PNG · 최대 10MB",
+  "fitnew.reassure": "거울 셀카도 OK · 내 사진은 피팅에만 쓰여요",
   "fitnew.savedPhoto": "지난번 사진을 그대로 써요",
   "fitnew.changePhoto": "다른 사진으로 바꾸기",
   "fitnew.needFitEnough": "이용권을 모두 사용했어요. {cost} FIT으로 추가 피팅할 수 있어요.",
@@ -527,6 +531,9 @@ const en: Record<MessageKey, string> = {
   "sample.title": "Try on a sample right now",
   "sample.sub": "No clothing photo? No problem. Pick one and just add your photo!",
   "sample.alt": "Sample clothing",
+  "sample.previewTitle": "Sample model try-on",
+  "sample.previewSub": "This is how the AI dresses you. Ready to try it with your own photo?",
+  "sample.tryMine": "👗 Try it with my photo",
 
   "pass.daily_free.name": "Daily Free Pass",
   "pass.daily_free.refill": "Refills at midnight (KST)",
@@ -577,6 +584,7 @@ const en: Record<MessageKey, string> = {
   "fitnew.tip3": "Wear fitted clothes in the photo",
   "fitnew.uploadPrompt": "Upload a full-body photo",
   "fitnew.formats": "JPG, PNG · up to 10MB",
+  "fitnew.reassure": "Mirror selfies work too · Your photo is only used for try-ons",
   "fitnew.savedPhoto": "Using your last photo",
   "fitnew.changePhoto": "Change photo",
   "fitnew.needFitEnough": "You've used all your passes. You can try on more for {cost} FIT.",
