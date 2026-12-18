@@ -24,6 +24,7 @@ const FIT_REASON: Record<string, { icon: string; title: MessageKey }> = {
   tryon:        { icon: "👗", title: "activity.tryon" },
   tryon_failed: { icon: "↩️", title: "activity.tryon_failed" },
   referral:     { icon: "💌", title: "activity.referral" },
+  feedback_adopted: { icon: "💬", title: "activity.feedback" },
 };
 
 const TABS: { key: Tab; label: MessageKey }[] = [

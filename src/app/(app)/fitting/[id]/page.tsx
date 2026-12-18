@@ -4,6 +4,7 @@ import { useEffect, useState, useRef, Suspense } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import ImageViewer from "@/components/ImageViewer";
+import TryOnRating from "@/components/TryOnRating";
 import { useT } from "@/lib/i18n/client";
 
 type Status = "processing" | "done" | "failed";
@@ -415,6 +416,7 @@ function FittingResultInner() {
           <p className="text-xs text-gray-400">{t("alt.garment")}</p>
         </div>
       </div>
+      <TryOnRating tryOnId={id} />
       <div className="flex gap-3">
         <a
           href={resultUrl!}

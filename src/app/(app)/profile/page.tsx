@@ -7,7 +7,6 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import LanguageToggle from "@/components/LanguageToggle";
 import PiLoginButton from "@/components/PiLoginButton";
 import { REWARDS } from "@/lib/rewards/config";
-import { CONTACT_EMAIL } from "@/lib/legal/privacy";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/messages";
 import Link from "next/link";
@@ -46,10 +45,10 @@ const MENU: {
   },
   { label: "menu.terms", icon: "📄", tint: "bg-indigo-50", href: "/terms" },
   {
-    label: "menu.contact",
+    label: "menu.feedback",
     icon: "💬",
     tint: "bg-amber-50",
-    href: `mailto:${CONTACT_EMAIL}`,
+    href: "/feedback",
   },
   { label: "menu.version", icon: "ℹ️", tint: "bg-gray-100", value: "v0.1.0" },
 ];
