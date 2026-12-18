@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { settleStuckTryOns } from "@/lib/tryon/settle";
 import Link from "next/link";
 import CheckInCard from "@/components/CheckInCard";
 import SampleGarments from "@/components/SampleGarments";
@@ -15,6 +16,8 @@ function daysLeft(until: string) {
 export default async function HomePage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+  // 뒤로 가기로 떠나 진행 중으로 남은 피팅 → 결과 저장 또는 이용권 반환 (이용권·목록 조회 전에)
+  await settleStuckTryOns(user!.id);
   // 서로 의존하지 않는 조회는 동시에 실행
   const [fit, { t }, { data: rawTryOns }] = await Promise.all([
     getFitStatus(user!.id),

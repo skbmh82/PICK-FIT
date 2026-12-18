@@ -73,6 +73,11 @@ export default function FittingHistoryGrid({ tryOns }: { tryOns: TryOn[] }) {
                     <p className="text-xs text-gray-400">{t("history.expired")}</p>
                     <p className="text-[11px] text-gray-300">{t("history.expiredSub")}</p>
                   </>
+                ) : item.status === "processing" || item.status === "pending" ? (
+                  <>
+                    <span className="w-6 h-6 border-2 border-violet-400 border-t-transparent rounded-full animate-spin" />
+                    <p className="text-xs text-violet-500 mt-1">{t("common.processing")}</p>
+                  </>
                 ) : (
                   <>
                     <p className="text-xl">😢</p>

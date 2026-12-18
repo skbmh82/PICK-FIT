@@ -3,11 +3,13 @@ import Link from "next/link";
 import FittingHistoryGrid from "@/components/FittingHistoryGrid";
 import { getT } from "@/lib/i18n/server";
 import { signUrls } from "@/lib/storage";
+import { settleStuckTryOns } from "@/lib/tryon/settle";
 
 export default async function FittingHistoryPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const { t } = await getT();
+  // 뒤로 가기로 떠나 진행 중으로 남은 피팅 → 결과 저장 또는 이용권 반환
+  const [{ t }] = await Promise.all([getT(), settleStuckTryOns(user!.id)]);
 
   const { data: rawTryOns } = await supabase
     .from("try_ons")
