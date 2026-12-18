@@ -21,6 +21,8 @@ function FittingNewInner() {
   const [status, setStatus] = useState<MyFitStatus | null>(null);
   // 지난번 전신 사진 (새 사진을 고르기 전까지 그대로 사용)
   const [savedPath, setSavedPath] = useState<string | null>(null);
+  // 지난번 사진을 불러오는 중 (안내 문구가 잠깐 보였다 사진에 덮이는 깜빡임 방지)
+  const [loadingLast, setLoadingLast] = useState(true);
 
   useEffect(() => {
     getMyFitStatus().then(setStatus).catch(() => {});
@@ -30,7 +32,8 @@ function FittingNewInner() {
         setSavedPath(last.path);
         setPreview((p) => p ?? last.url); // 그 사이 새 사진을 골랐으면 유지
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoadingLast(false));
   }, []);
 
   const pass = status ? activePass(status, status.pass_mode) : null;
@@ -79,13 +82,17 @@ function FittingNewInner() {
       </div>
 
       {/* 안내 */}
-      <div className="bg-violet-50 rounded-2xl p-4 mb-6">
-        <p className="text-sm font-medium text-violet-700 mb-1">{t("fitnew.tipsTitle")}</p>
-        <ul className="text-xs text-violet-600 space-y-0.5 list-disc list-inside">
-          <li>{t("fitnew.tip1")}</li>
-          <li>{t("fitnew.tip2")}</li>
-          <li>{t("fitnew.tip3")}</li>
+      <div className="bg-violet-50 rounded-2xl p-4 mb-4">
+        <p className="text-sm font-bold text-violet-700 mb-2">📸 {t("fitnew.tipsTitle")}</p>
+        <ul className="text-sm text-violet-700 space-y-1.5">
+          {(["fitnew.tip1", "fitnew.tip2", "fitnew.tip3"] as const).map((k) => (
+            <li key={k} className="flex gap-2">
+              <span className="text-violet-400">✓</span>
+              {t(k)}
+            </li>
+          ))}
         </ul>
+        <p className="mt-3 pt-3 border-t border-violet-100 text-xs font-semibold text-violet-500">🔒 {t("fitnew.reassure")}</p>
       </div>
 
       {/* 업로드 영역 */}
@@ -98,12 +105,13 @@ function FittingNewInner() {
         {preview ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={preview} alt={t("alt.myPhoto")} className="max-h-80 object-contain rounded-xl" />
+        ) : loadingLast ? (
+          <span className="w-8 h-8 border-2 border-violet-300 border-t-transparent rounded-full animate-spin" />
         ) : (
           <div className="text-center py-12">
             <p className="text-4xl mb-3">🧍</p>
             <p className="text-sm font-medium text-gray-600">{t("fitnew.uploadPrompt")}</p>
             <p className="text-xs text-gray-400 mt-1">{t("fitnew.formats")}</p>
-            <p className="text-xs font-semibold text-violet-500 mt-3 px-4">🔒 {t("fitnew.reassure")}</p>
           </div>
         )}
       </div>
