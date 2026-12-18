@@ -5,12 +5,13 @@ import { addGarmentByUrl, addGarmentByUpload } from "@/lib/garments/actions";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
 import SampleGarments from "@/components/SampleGarments";
+import { shrinkImage } from "@/lib/image/shrink";
 
 type Tab = "url" | "upload";
 type SelRect = { x: number; y: number; w: number; h: number };
 
 const CATEGORIES = ["top", "bottom", "dress", "outer", "etc"] as const;
-const MAX_UPLOAD = 10 * 1024 * 1024; // 서버 제한
+const MAX_UPLOAD = 4 * 1024 * 1024; // 서버 업로드 한도 (next.config serverActions.bodySizeLimit)
 const MAX_SOURCE = 30 * 1024 * 1024; // 자르기 전 원본 (잘라서 JPEG로 다시 저장하므로 넉넉히)
 const MAX_EDGE = 2400; // 자르기용 캔버스 최대 변 길이 (메모리 절약)
 const MIN_SEL = 20; // 이보다 작은 선택은 실수로 보고 무시
@@ -208,10 +209,11 @@ export default function AddPage() {
     ctx.fillRect(0, 0, out.width, out.height);
     ctx.drawImage(canvas, r.x * sx, r.y * sy, r.w * sx, r.h * sy, 0, 0, out.width, out.height);
 
-    out.toBlob((blob) => {
+    out.toBlob(async (blob) => {
       if (!blob) { setError(t("add.imageOpenFail")); return; }
-      if (blob.size > MAX_UPLOAD) { setError(t("err.fileTooLarge")); return; }
-      const file = new File([blob], "item.jpg", { type: "image/jpeg" });
+      // 원본 해상도 그대로면 업로드 한도를 넘을 수 있어 줄여서 저장
+      const file = await shrinkImage(new File([blob], "item.jpg", { type: "image/jpeg" }));
+      if (file.size > MAX_UPLOAD) { setError(t("err.fileTooLarge")); return; }
       if (filePreview) URL.revokeObjectURL(filePreview);
       setPickedFile(file);
       setFilePreview(URL.createObjectURL(file));

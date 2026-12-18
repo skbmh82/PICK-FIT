@@ -4,6 +4,7 @@ import { startTryOn, getLastPersonPhoto } from "@/lib/tryon/actions";
 import { getMyFitStatus, type MyFitStatus } from "@/lib/rewards/actions";
 import { PASS_LABELS, activePass } from "@/lib/rewards/config";
 import BuyPassButton from "@/components/BuyPassButton";
+import { shrinkImage } from "@/lib/image/shrink";
 import { useT } from "@/lib/i18n/client";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -23,6 +24,9 @@ function FittingNewInner() {
   const [savedPath, setSavedPath] = useState<string | null>(null);
   // 지난번 사진을 불러오는 중 (안내 문구가 잠깐 보였다 사진에 덮이는 깜빡임 방지)
   const [loadingLast, setLoadingLast] = useState(true);
+  // 새로 고른 사진 (올리기 전에 줄인 것)
+  const [file, setFile] = useState<File | null>(null);
+  const [shrinking, setShrinking] = useState(false);
 
   useEffect(() => {
     getMyFitStatus().then(setStatus).catch(() => {});
@@ -43,17 +47,21 @@ function FittingNewInner() {
   const needFit = status ? status.free_left <= 0 : false;
   const enoughFit = status ? status.balance >= status.fit_cost : false;
 
-  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { setError(t("err.fileTooLarge")); return; }
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
     setError("");
     setSavedPath(null); // 새 사진을 골랐으면 지난번 사진 대신 사용
-    setPreview(URL.createObjectURL(file));
+    setPreview(URL.createObjectURL(picked));
+    setShrinking(true);
+    const small = await shrinkImage(picked); // 폰 사진이 커서 업로드가 거부되던 문제 방지
+    setShrinking(false);
+    if (small.size > 4 * 1024 * 1024) { setFile(null); setError(t("err.fileTooLarge")); return; }
+    setFile(small);
   }
 
   function handleSubmit() {
-    const file = fileRef.current?.files?.[0];
+    if (shrinking) return;
     if (!file && !savedPath) { setError(t("err.photoRequired")); return; }
     const fd = new FormData();
     fd.append("garmentId", garmentId);
@@ -184,7 +192,7 @@ function FittingNewInner() {
 
       <button
         onClick={handleSubmit}
-        disabled={isPending || !preview || soldOut || (needFit && !enoughFit)}
+        disabled={isPending || shrinking || !preview || soldOut || (needFit && !enoughFit)}
         className="w-full py-4 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-semibold rounded-2xl disabled:opacity-50 transition shadow-md text-base"
       >
         {isPending
