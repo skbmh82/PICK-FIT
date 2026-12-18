@@ -154,7 +154,7 @@ export const th: Messages = {
   "fitnew.tip3": "ใส่เสื้อผ้าพอดีตัวตอนถ่าย",
   "fitnew.uploadPrompt": "อัปโหลดรูปเต็มตัว",
   "fitnew.formats": "JPG, PNG · สูงสุด 10MB",
-  "fitnew.reassure": "เซลฟี่หน้ากระจกก็ได้ · รูปของคุณใช้เพื่อลองชุดเท่านั้น",
+  "fitnew.reassure": "รูปของคุณใช้เพื่อลองชุดเท่านั้น และจะถูกลบอัตโนมัติหลัง 30 วัน · เซลฟี่หน้ากระจกก็ได้",
   "fitnew.savedPhoto": "ใช้รูปครั้งก่อน",
   "fitnew.changePhoto": "เปลี่ยนรูป",
   "fitnew.needFitEnough": "บัตรของคุณหมดแล้ว ลองเพิ่มได้ด้วย {cost} FIT",

@@ -154,7 +154,7 @@ export const id: Messages = {
   "fitnew.tip3": "Pakai baju yang pas di badan saat difoto",
   "fitnew.uploadPrompt": "Unggah foto seluruh badan",
   "fitnew.formats": "JPG, PNG · maks 10MB",
-  "fitnew.reassure": "Selfie di cermin juga bisa · Fotomu hanya dipakai untuk mencoba",
+  "fitnew.reassure": "Fotomu hanya dipakai untuk mencoba dan dihapus otomatis setelah 30 hari · Selfie di cermin juga bisa",
   "fitnew.savedPhoto": "Memakai foto terakhir",
   "fitnew.changePhoto": "Ganti foto",
   "fitnew.needFitEnough": "Tiketmu sudah habis. Kamu bisa coba lagi dengan {cost} FIT.",

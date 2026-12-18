@@ -154,7 +154,7 @@ export const ja: Messages = {
   "fitnew.tip3": "体にフィットした服で撮影",
   "fitnew.uploadPrompt": "全身写真をアップロード",
   "fitnew.formats": "JPG、PNG · 10MBまで",
-  "fitnew.reassure": "鏡越しの自撮りもOK · 写真は試着にのみ使われます",
+  "fitnew.reassure": "写真は試着にのみ使われ、30日後に自動で削除されます · 鏡越しの自撮りもOK",
   "fitnew.savedPhoto": "前回の写真を使用中",
   "fitnew.changePhoto": "写真を変更",
   "fitnew.needFitEnough": "チケットを使い切りました。{cost} FITで追加試着できます。",

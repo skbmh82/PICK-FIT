@@ -154,7 +154,7 @@ export const zh: Messages = {
   "fitnew.tip3": "拍照时穿贴身的衣服",
   "fitnew.uploadPrompt": "上传全身照",
   "fitnew.formats": "JPG、PNG · 最大 10MB",
-  "fitnew.reassure": "对镜自拍也可以 · 你的照片只用于试穿",
+  "fitnew.reassure": "你的照片只用于试穿，30 天后自动删除 · 对镜自拍也可以",
   "fitnew.savedPhoto": "使用上次的照片",
   "fitnew.changePhoto": "更换照片",
   "fitnew.needFitEnough": "券已用完。可用 {cost} FIT 继续试穿。",

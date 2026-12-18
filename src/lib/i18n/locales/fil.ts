@@ -154,7 +154,7 @@ export const fil: Messages = {
   "fitnew.tip3": "Magsuot ng fitted na damit sa larawan",
   "fitnew.uploadPrompt": "Mag-upload ng full-body na larawan",
   "fitnew.formats": "JPG, PNG · hanggang 10MB",
-  "fitnew.reassure": "Puwede rin ang mirror selfie · Sa try-on lang ginagamit ang larawan mo",
+  "fitnew.reassure": "Sa try-on lang ginagamit ang larawan mo at awtomatiko itong dine-delete pagkalipas ng 30 araw · Puwede rin ang mirror selfie",
   "fitnew.savedPhoto": "Ginagamit ang huling larawan mo",
   "fitnew.changePhoto": "Palitan ang larawan",
   "fitnew.needFitEnough": "Nagamit mo na lahat ng pass. Puwede ka pang mag-try on gamit ang {cost} FIT.",
