@@ -337,6 +337,7 @@ export const fil: Messages = {
   "invite.linkCopied": "Nakopya ang invite link ✓",
   "invite.share": "I-share ang invite link",
   "invite.shareText": "PICK FIT — Sukatin muna bago bilhin! Tingnan ang damit sa iyo gamit ang AI 👗",
+  "invite.shareGuide": "① Buksan ang Pi Browser app at i-paste ang address na ito\n{url}\n② Kung hindi gumana, mag-sign up sa PICK FIT sa Pi Browser at ilagay ang invite code na {code} sa profile",
   "invite.enterTitle": "Inimbitahan ng kaibigan?",
   "invite.enterDesc": "Ilagay ang code ng kaibigan mo sa loob ng 7 araw mula sa pag-sign up at pareho kayong may reward",
   "invite.enterPh": "Ilagay ang invite code",

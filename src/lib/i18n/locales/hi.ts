@@ -337,6 +337,7 @@ export const hi: Messages = {
   "invite.linkCopied": "इनवाइट लिंक कॉपी हुआ ✓",
   "invite.share": "इनवाइट लिंक शेयर करें",
   "invite.shareText": "PICK FIT — खरीदने से पहले पहनकर देखें! AI से देखें कपड़े आप पर कैसे लगते हैं 👗",
+  "invite.shareGuide": "① Pi Browser ऐप खोलें और यह पता पेस्ट करें\n{url}\n② न चले तो Pi Browser में PICK FIT पर साइन अप करें और प्रोफ़ाइल में इनवाइट कोड {code} डालें",
   "invite.enterTitle": "किसी दोस्त ने बुलाया?",
   "invite.enterDesc": "साइन अप के 7 दिन के अंदर दोस्त का कोड डालें, दोनों को इनाम मिलेगा",
   "invite.enterPh": "इनवाइट कोड डालें",

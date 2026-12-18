@@ -337,6 +337,7 @@ export const ja: Messages = {
   "invite.linkCopied": "招待リンクをコピーしました ✓",
   "invite.share": "招待リンクを共有",
   "invite.shareText": "PICK FIT — 買う前に、まず試着！AIで服を着た自分をチェック 👗",
+  "invite.shareGuide": "① Pi Browserアプリを開いて、このアドレスを貼り付けてください\n{url}\n② うまくいかない場合は、Pi BrowserでPICK FITに登録後、プロフィールで招待コード {code} を入力",
   "invite.enterTitle": "友だちに招待されましたか？",
   "invite.enterDesc": "登録から7日以内に友だちのコードを入力すると、2人とも特典がもらえます",
   "invite.enterPh": "招待コードを入力",

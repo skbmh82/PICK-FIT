@@ -18,11 +18,14 @@ export default function InviteCard({ code, rewardEnabled, reward, invitedCount }
   async function share() {
     // 공유 링크는 Pi Browser에서 열리는 PiNet 주소 기준
     const url = `${PI_APP_URL}/i/${code}`;
-    const text = t("invite.shareText");
+    // 카톡 등에서 링크를 누르면 일반 브라우저로 열려 Pi 로그인이 안 됨
+    // → "Pi Browser에 붙여 넣기" 안내 + 안 될 때를 위한 초대 코드까지 한 메시지로
+    const text = `${t("invite.shareText")}\n\n${t("invite.shareGuide", { url, code: code.toUpperCase() })}`;
     if (navigator.share) {
-      try { await navigator.share({ title: "PICK FIT", text, url }); return; } catch { /* 취소 → 복사로 */ }
+      // url을 따로 넘기면 앱마다 위치가 달라져 안내 순서가 섞임 → 본문에 포함
+      try { await navigator.share({ title: "PICK FIT", text }); return; } catch { /* 취소 → 복사로 */ }
     }
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(text);
     flash("link");
   }
 

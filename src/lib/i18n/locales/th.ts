@@ -337,6 +337,7 @@ export const th: Messages = {
   "invite.linkCopied": "คัดลอกลิงก์เชิญแล้ว ✓",
   "invite.share": "แชร์ลิงก์เชิญ",
   "invite.shareText": "PICK FIT — ลองก่อนซื้อ! ดูเสื้อผ้าบนตัวคุณด้วย AI 👗",
+  "invite.shareGuide": "① เปิดแอป Pi Browser แล้ววางที่อยู่นี้\n{url}\n② ถ้าไม่ได้ ให้สมัคร PICK FIT ใน Pi Browser แล้วใส่โค้ดเชิญ {code} ในโปรไฟล์",
   "invite.enterTitle": "เพื่อนชวนมาใช่ไหม?",
   "invite.enterDesc": "ใส่รหัสของเพื่อนภายใน 7 วันหลังสมัคร แล้วรับรางวัลทั้งคู่",
   "invite.enterPh": "ใส่รหัสเชิญ",

@@ -337,6 +337,7 @@ export const id: Messages = {
   "invite.linkCopied": "Tautan undangan tersalin ✓",
   "invite.share": "Bagikan tautan undangan",
   "invite.shareText": "PICK FIT — Coba dulu sebelum beli! Lihat pakaian di tubuhmu dengan AI 👗",
+  "invite.shareGuide": "① Buka aplikasi Pi Browser lalu tempel alamat ini\n{url}\n② Kalau tidak bisa, daftar PICK FIT di Pi Browser lalu masukkan kode undangan {code} di profil",
   "invite.enterTitle": "Diundang teman?",
   "invite.enterDesc": "Masukkan kode temanmu dalam 7 hari sejak mendaftar dan kalian berdua dapat hadiah",
   "invite.enterPh": "Masukkan kode undangan",

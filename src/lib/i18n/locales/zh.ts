@@ -337,6 +337,7 @@ export const zh: Messages = {
   "invite.linkCopied": "邀请链接已复制 ✓",
   "invite.share": "分享邀请链接",
   "invite.shareText": "PICK FIT — 买之前，先试穿！用 AI 看衣服穿在你身上的样子 👗",
+  "invite.shareGuide": "① 打开 Pi Browser 应用并粘贴这个地址\n{url}\n② 如果不行，请在 Pi Browser 注册 PICK FIT 后，在个人资料中输入邀请码 {code}",
   "invite.enterTitle": "是朋友邀请你来的吗？",
   "invite.enterDesc": "注册后 7 天内输入朋友的邀请码，双方都能获得奖励",
   "invite.enterPh": "输入邀请码",

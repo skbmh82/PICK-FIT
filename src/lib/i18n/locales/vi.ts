@@ -337,6 +337,7 @@ export const vi: Messages = {
   "invite.linkCopied": "Đã sao chép liên kết mời ✓",
   "invite.share": "Chia sẻ liên kết mời",
   "invite.shareText": "PICK FIT — Mặc thử trước khi mua! Xem quần áo trên người bạn bằng AI 👗",
+  "invite.shareGuide": "① Mở ứng dụng Pi Browser và dán địa chỉ này\n{url}\n② Nếu không được, hãy đăng ký PICK FIT trong Pi Browser rồi nhập mã mời {code} ở trang hồ sơ",
   "invite.enterTitle": "Được bạn bè mời?",
   "invite.enterDesc": "Nhập mã của bạn bè trong 7 ngày kể từ khi đăng ký để cả hai cùng nhận thưởng",
   "invite.enterPh": "Nhập mã mời",
