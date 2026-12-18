@@ -12,10 +12,19 @@ type Props = {
 };
 
 // 전체 화면 이미지 뷰어: 화면에 맞춰 크게 보기, 좌우 이동(버튼·키보드·스와이프), ESC/배경 클릭으로 닫기
-// (추가 확대는 결과 이미지 해상도가 낮아 픽셀이 깨져서 넣지 않음)
+// 두 손가락으로 벌려 확대(최대 4배), 확대 중엔 한 손가락으로 이동, 두 번 탭하면 확대/원래대로
 export default function ImageViewer({ images, index, onIndexChange, onClose }: Props) {
   const { t } = useT();
   const touchStartX = useRef<number | null>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState({ s: 1, x: 0, y: 0 }); // 배율, 이동(px, 화면 중심 기준)
+  const gesture = useRef<{
+    mode: "pinch" | "pan" | "swipe";
+    s0: number; x0: number; y0: number; // 시작 시 확대 상태
+    d0: number; mx0: number; my0: number; // 시작 시 두 손가락 거리·중점 (또는 한 손가락 위치)
+  } | null>(null);
+  const lastTap = useRef(0);
+  const [touching, setTouching] = useState(false); // 손가락이 닿아 있는 동안엔 애니메이션 끔
   const [busy, setBusy] = useState<"save" | "share" | null>(null);
   const [note, setNote] = useState(""); // 저장 안내 (Pi Browser)
   const [guide, setGuide] = useState(false); // Pi Browser 저장 방법 안내 창
@@ -31,6 +40,7 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
 
   function go(next: number) {
     if (next < 0 || next >= images.length) return;
+    setZoom({ s: 1, x: 0, y: 0 });
     onIndexChange(next);
   }
 
@@ -101,13 +111,93 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
     }
   }
 
+  // ── 확대·이동 제스처 ──
+  const MAX_ZOOM = 4;
+  const clampZoom = (sc: number, x: number, y: number) => {
+    const r = areaRef.current?.getBoundingClientRect();
+    if (sc <= 1 || !r) return { s: 1, x: 0, y: 0 };
+    const mx = ((sc - 1) * r.width) / 2;
+    const my = ((sc - 1) * r.height) / 2;
+    return { s: sc, x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) };
+  };
+  // 화면 중심 기준 좌표
+  const rel = (clientX: number, clientY: number) => {
+    const r = areaRef.current!.getBoundingClientRect();
+    return { x: clientX - r.left - r.width / 2, y: clientY - r.top - r.height / 2 };
+  };
+
   function onTouchStart(e: React.TouchEvent) {
-    touchStartX.current = e.touches[0].clientX;
+    setTouching(true);
+    if (e.touches.length === 2) {
+      const [a, b] = [e.touches[0], e.touches[1]];
+      const m = rel((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+      gesture.current = {
+        mode: "pinch", s0: zoom.s, x0: zoom.x, y0: zoom.y,
+        d0: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, mx0: m.x, my0: m.y,
+      };
+      touchStartX.current = null;
+      return;
+    }
+    const tch = e.touches[0];
+    gesture.current = {
+      mode: zoom.s > 1 ? "pan" : "swipe", s0: zoom.s, x0: zoom.x, y0: zoom.y,
+      d0: 0, mx0: tch.clientX, my0: tch.clientY,
+    };
+    touchStartX.current = zoom.s > 1 ? null : tch.clientX;
+  }
+
+  function onTouchMove(e: React.TouchEvent) {
+    const g = gesture.current;
+    if (!g) return;
+    if (g.mode === "pinch" && e.touches.length === 2) {
+      const [a, b] = [e.touches[0], e.touches[1]];
+      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      const m = rel((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+      const sc = Math.max(1, Math.min(MAX_ZOOM, (g.s0 * d) / g.d0));
+      // 손가락 사이 지점이 그대로 손가락 아래 머물도록 이동량 계산
+      const px = (g.mx0 - g.x0) / g.s0;
+      const py = (g.my0 - g.y0) / g.s0;
+      setZoom(clampZoom(sc, m.x - px * sc, m.y - py * sc));
+    } else if (g.mode === "pan" && e.touches.length === 1) {
+      const tch = e.touches[0];
+      setZoom(clampZoom(g.s0, g.x0 + tch.clientX - g.mx0, g.y0 + tch.clientY - g.my0));
+    }
   }
 
   function onTouchEnd(e: React.TouchEvent) {
+    const g = gesture.current;
+    if (e.touches.length > 0) {
+      // 두 손가락 중 하나만 뗌 → 남은 손가락으로 이어서 이동
+      if (g?.mode === "pinch" && zoom.s > 1) {
+        const tch = e.touches[0];
+        gesture.current = { mode: "pan", s0: zoom.s, x0: zoom.x, y0: zoom.y, d0: 0, mx0: tch.clientX, my0: tch.clientY };
+      }
+      return;
+    }
+    gesture.current = null;
+    setTouching(false);
+    const tch = e.changedTouches[0];
+
+    // 두 번 탭: 확대(2.5배, 누른 곳 중심) ↔ 원래대로
+    const moved = g ? Math.hypot(tch.clientX - g.mx0, tch.clientY - g.my0) : 99;
+    if (g && g.mode !== "pinch" && moved < 10) {
+      const now = Date.now();
+      if (now - lastTap.current < 300) {
+        lastTap.current = 0;
+        if (zoom.s > 1) setZoom({ s: 1, x: 0, y: 0 });
+        else {
+          const p = rel(tch.clientX, tch.clientY);
+          setZoom(clampZoom(2.5, -p.x * 1.5, -p.y * 1.5));
+        }
+        touchStartX.current = null;
+        return;
+      }
+      lastTap.current = now;
+    }
+
+    // 확대 안 된 상태의 좌우 스와이프 → 이전/다음 사진
     if (touchStartX.current === null) return;
-    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    const dx = tch.clientX - touchStartX.current;
     touchStartX.current = null;
     if (dx > 50) go(index - 1);
     if (dx < -50) go(index + 1);
@@ -117,8 +207,6 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
     <div
       className="fixed inset-0 z-50 bg-black/95 flex flex-col"
       onClick={onClose}
-      onTouchStart={onTouchStart}
-      onTouchEnd={onTouchEnd}
     >
       {/* 상단 바 */}
       <div className="flex items-center justify-between px-4 h-14 text-white shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -151,16 +239,28 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
       </div>
 
       {/* 이미지 영역: 화면에 맞춰 표시 (사진을 눌러도 닫히지 않음) */}
-      <div className="flex-1 relative overflow-hidden flex items-center justify-center">
+      <div
+        ref={areaRef}
+        className="flex-1 relative overflow-hidden flex items-center justify-center touch-none"
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={() => { gesture.current = null; touchStartX.current = null; setTouching(false); }}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={images[index]}
           alt={t("result.viewLarge")}
           onClick={(e) => e.stopPropagation()}
-          className="max-w-full max-h-full object-contain"
+          draggable={false}
+          style={{
+            transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`,
+            transition: touching ? "none" : "transform 0.2s ease-out",
+          }}
+          className="max-w-full max-h-full object-contain select-none"
         />
 
-        {hasPrev && (
+        {hasPrev && zoom.s === 1 && (
           <button
             onClick={(e) => { e.stopPropagation(); go(index - 1); }}
             aria-label={t("common.prev")}
@@ -171,7 +271,7 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
             </svg>
           </button>
         )}
-        {hasNext && (
+        {hasNext && zoom.s === 1 && (
           <button
             onClick={(e) => { e.stopPropagation(); go(index + 1); }}
             aria-label={t("common.next")}
