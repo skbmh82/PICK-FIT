@@ -188,7 +188,7 @@ const ko = {
   "fb.title": "PICK FIT에 한마디",
   "fb.sub": "불편했던 점, 있었으면 하는 기능, 무엇이든 좋아요. 한 줄만 써도 꼼꼼히 읽어요.",
   "fb.reward": "🎁 의견이 채택되면 {n} FIT을 드려요",
-  "fb.placeholder": "예) 신발도 입어 볼 수 있으면 좋겠어요",
+  "fb.placeholder": "예) 신발도 신어 볼 수 있으면 좋겠어요",
   "fb.send": "보내기",
   "fb.sending": "보내는 중...",
   "fb.thanks": "고마워요! 꼼꼼히 읽어볼게요 💜",
