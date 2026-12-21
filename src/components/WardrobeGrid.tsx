@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { deleteGarment, updateGarmentCategory } from "@/lib/garments/actions";
 import { useT } from "@/lib/i18n/client";
 

@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { PASS_LABELS, type PassKind } from "@/lib/rewards/config";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/messages";
 

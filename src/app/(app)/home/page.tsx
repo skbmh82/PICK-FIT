@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { settleStuckTryOns } from "@/lib/tryon/settle";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import CheckInCard from "@/components/CheckInCard";
 import SampleGarments from "@/components/SampleGarments";
 import { getFitStatus } from "@/lib/rewards/server";

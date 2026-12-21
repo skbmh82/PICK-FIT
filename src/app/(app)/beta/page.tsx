@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { getT } from "@/lib/i18n/server";
 import { REWARDS } from "@/lib/rewards/config";
 import type { MessageKey } from "@/lib/i18n/messages";

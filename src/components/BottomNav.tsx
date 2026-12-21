@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -56,6 +56,16 @@ const navItems: { href: string; label: MessageKey; icon: (active: boolean) => Re
   },
 ];
 
+// 누른 즉시 반응이 보이도록, 화면이 바뀌는 동안 누른 탭을 보라색으로 깜빡임 (Link 안에서만 사용 가능)
+function NavItem({ children }: { children: React.ReactNode }) {
+  const { pending } = useLinkStatus();
+  return (
+    <span className={`flex flex-col items-center justify-center gap-0.5 ${pending ? "text-violet-600 animate-pulse" : ""}`}>
+      {children}
+    </span>
+  );
+}
+
 export default function BottomNav() {
   const pathname = usePathname();
   const { t } = useT();
@@ -72,12 +82,15 @@ export default function BottomNav() {
             <Link
               key={href}
               href={href}
+              prefetch={false} // 화면을 열 때마다 나머지 탭을 서버에서 미리 만들지 않게 (서버 사용량 절약)
               className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-xs font-medium transition-colors ${
                 active ? "text-violet-600" : "text-gray-400"
               }`}
             >
-              {icon(active)}
-              <span>{t(label)}</span>
+              <NavItem>
+                {icon(active)}
+                <span>{t(label)}</span>
+              </NavItem>
             </Link>
           );
         })}

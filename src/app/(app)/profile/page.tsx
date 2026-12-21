@@ -9,7 +9,7 @@ import PiLoginButton from "@/components/PiLoginButton";
 import { REWARDS } from "@/lib/rewards/config";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/messages";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 
 const PLAN_INFO: Record<
   string,

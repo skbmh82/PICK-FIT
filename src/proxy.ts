@@ -65,5 +65,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.svg).*)"],
+  // samples/: 공개 샘플 이미지 — 로그인 확인이 필요 없어 서버를 거치지 않게 제외
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|samples/|.*\\.svg).*)"],
 };

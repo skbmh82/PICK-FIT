@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getFitStatus } from "@/lib/rewards/server";
 import DeleteAccountForm from "@/components/DeleteAccountForm";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { getT } from "@/lib/i18n/server";
 
 export default async function DeleteAccountPage() {

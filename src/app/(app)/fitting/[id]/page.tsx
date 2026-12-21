@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef, Suspense } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import ImageViewer from "@/components/ImageViewer";
 import TryOnRating from "@/components/TryOnRating";
 import { useT } from "@/lib/i18n/client";

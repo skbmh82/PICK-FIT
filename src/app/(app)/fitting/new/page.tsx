@@ -7,7 +7,7 @@ import BuyPassButton from "@/components/BuyPassButton";
 import { shrinkImage } from "@/lib/image/shrink";
 import { useT } from "@/lib/i18n/client";
 import { useSearchParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useEffect, useRef, useState, useTransition, Suspense } from "react";
 
 function FittingNewInner() {

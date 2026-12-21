@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import FittingHistoryGrid from "@/components/FittingHistoryGrid";
 import { getT } from "@/lib/i18n/server";
 import { signUrls } from "@/lib/storage";

@@ -3,7 +3,7 @@
 import { deleteAccount } from "@/lib/account/actions";
 import { DELETE_CONFIRM_WORDS, isDeleteConfirmed } from "@/lib/account/constants";
 import { useT } from "@/lib/i18n/client";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useState, useTransition } from "react";
 
 type Props = { garmentCount: number; tryOnCount: number; fitBalance: number; streak: number };
