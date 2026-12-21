@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n/client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import BuyPassButton from "./BuyPassButton";
+import SampleGarments from "./SampleGarments";
 
 // 마감일까지 남은 일수 (KST 날짜 기준, 오늘 마감 = 0)
 function daysUntil(iso: string) {
@@ -28,6 +29,7 @@ type Props = {
   daily: number;
   bonus7: number;
   bonus14: number;
+  suggestSamples?: boolean; // 아직 피팅을 안 해 본 사람 → 출석 후 샘플 옷으로 이어 줌
 };
 
 export default function CheckInCard(props: Props) {
@@ -37,10 +39,13 @@ export default function CheckInCard(props: Props) {
   const [streak, setStreak] = useState(props.streak);
   const [done, setDone] = useState(props.checkedInToday);
   const [toast, setToast] = useState("");
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const pass = PASS_LABELS[props.passKind];
   const passEmpty = props.passLeft <= 0;
+  // 이용권이 없으면 샘플을 골라도 바로 입어 볼 수 없으므로 권하지 않음
+  const canSuggest = !!props.suggestSamples && !passEmpty;
   const extraTryOns = Math.floor(balance / props.fitCost);
 
   function handleCheckIn() {
@@ -55,6 +60,7 @@ export default function CheckInCard(props: Props) {
             ? t("checkin.toastBonus", { n: r.streak, amt: r.daily + r.bonus })
             : t("checkin.toast", { d: r.daily })
         );
+        if (canSuggest) setSheetOpen(true);
       } else {
         setToast(r.error);
         if (r.already) setDone(true);
@@ -183,12 +189,53 @@ export default function CheckInCard(props: Props) {
           {isPending ? t("checkin.pending") : done ? t("checkin.done") : t("checkin.button", { d: props.daily })}
         </button>
 
+        {/* 출석을 마친 뒤에도 다시 열 수 있게 */}
+        {done && canSuggest && (
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            className="mt-2 w-full py-3 rounded-xl text-sm font-semibold border border-violet-200 bg-violet-50 text-violet-700"
+          >
+            👚 {t("sample.title")}
+          </button>
+        )}
+
         {toast && <p className="text-xs text-center font-medium text-fuchsia-600 mt-2">{toast}</p>}
 
         <p className="mt-3 pt-3 border-t border-gray-50 text-[11px] text-center text-gray-400">
           {t("checkin.rules", { d: props.daily, b7: props.bonus7, b14: props.bonus14 })}
         </p>
       </div>
+
+      {/* ── 출석 직후: 샘플 옷 고르기 ── */}
+      {sheetOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60"
+          onClick={() => setSheetOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 pb-[calc(1.25rem+var(--safe-bottom))]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {toast && <p className="text-lg font-extrabold text-gray-900 text-center">{toast}</p>}
+            {props.passKind === "welcome" && (
+              <p className="mt-1 text-sm text-violet-600 font-semibold text-center">
+                🎁 {t("first.free", { n: props.passLeft })}
+              </p>
+            )}
+            <SampleGarments className="mt-4" />
+            <button
+              type="button"
+              onClick={() => setSheetOpen(false)}
+              className="mt-3 w-full py-3 text-sm font-semibold text-gray-500"
+            >
+              {t("common.close")}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

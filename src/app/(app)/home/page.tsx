@@ -139,6 +139,7 @@ export default async function HomePage() {
         daily={REWARDS.dailyCheckIn}
         bonus7={REWARDS.streak7Bonus}
         bonus14={REWARDS.streak14Bonus}
+        suggestSamples={!tryOns || tryOns.length === 0}
       />
 
       {/* 최근 피팅 */}
