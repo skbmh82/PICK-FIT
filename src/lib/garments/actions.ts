@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getT } from "@/lib/i18n/server";
-import { pathFromPublicUrl, canAccessPath, storageUrl } from "@/lib/storage";
+import { pathFromPublicUrl, canAccessPath, removeFiles, storageUrl } from "@/lib/storage";
 
 export async function deleteGarment(garmentId: string) {
   const supabase = await createClient();
@@ -12,15 +12,49 @@ export async function deleteGarment(garmentId: string) {
   const { t } = await getT();
   if (!user) return { error: t("err.login") };
 
-  const { error } = await supabase
+  // 이 옷으로 피팅이 진행 중이면 AI가 옷 사진을 받아야 하므로 지우지 않음 (10분 넘게 멈춘 건 허용)
+  const { data: running, error: runningError } = await supabase
+    .from("try_ons")
+    .select("id")
+    .eq("garment_id", garmentId)
+    .eq("user_id", user.id)
+    .in("status", ["pending", "processing"])
+    .gt("created_at", new Date(Date.now() - 10 * 60_000).toISOString())
+    .limit(1);
+  if (runningError) return { error: t("err.deleteFailed") };
+  if (running.length > 0) return { error: t("err.deleteProcessing") };
+
+  const { data: deleted, error } = await supabase
     .from("garments")
     .delete()
     .eq("id", garmentId)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .select("image_url");
 
   if (error) return { error: t("err.deleteFailed") };
 
+  // 옷 사진 파일만 삭제하고 피팅 결과는 남긴다 (결과는 30일 뒤 자동 삭제)
+  // 파일 삭제가 실패해도 매일 도는 정리 작업(api/cleanup)이 다시 지운다
+  if (deleted?.length) {
+    const imageUrl = deleted[0].image_url as string;
+    const path = pathFromPublicUrl(imageUrl);
+    if (path && (await isUnusedGarmentFile(path, imageUrl, user.id))) await removeFiles([path]);
+  }
+
   revalidatePath("/wardrobe");
+}
+
+// 본인이 올린 옷 사진 또는 링크로 가져온 옷 사진이면서, 다른 옷장에서 쓰지 않는 파일인지
+async function isUnusedGarmentFile(path: string, imageUrl: string, userId: string) {
+  const [folder, ...rest] = path.split("/");
+  if (rest.length !== 1 || (folder !== userId && folder !== "parsed")) return false;
+  const { supabaseAdmin } = await import("@/lib/supabase/admin");
+  const { data, error } = await supabaseAdmin
+    .from("garments")
+    .select("id")
+    .eq("image_url", imageUrl)
+    .limit(1);
+  return !error && data.length === 0;
 }
 
 const CATEGORIES = ["top", "bottom", "dress", "outer", "etc"];

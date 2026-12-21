@@ -33,6 +33,7 @@ export default function FittingHistoryGrid({ tryOns }: { tryOns: TryOn[] }) {
   }
 
   function getShopName(garments: TryOn["garments"]) {
+    if (!garments) return t("history.garmentRemoved"); // 옷장에서 지운 옷
     if (Array.isArray(garments)) return garments[0]?.shop_name ?? t("history.uploaded");
     return (garments as { shop_name?: string } | null)?.shop_name ?? t("history.uploaded");
   }

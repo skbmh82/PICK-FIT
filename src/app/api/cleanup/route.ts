@@ -1,9 +1,17 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { listAll, removeFiles } from "@/lib/storage";
+import { listAll, pathFromPublicUrl, removeFiles, storageUrl, type StorageItem } from "@/lib/storage";
 import { NextRequest, NextResponse } from "next/server";
 
-// Vercel Cron: 매일 새벽 3시 실행 (vercel.json 참고)
-// Pro 플랜 유저는 보존, 무료/Basic 유저는 30일 후 삭제
+export const maxDuration = 300;
+
+const DAY = 24 * 60 * 60 * 1000;
+const PAGE = 1000;
+
+// Vercel Cron: 매일 03:00 UTC(한국 낮 12시) 실행 (vercel.json 참고)
+// - 피팅 결과: 30일 후 삭제 (Pro 플랜은 보존)
+// - 전신 사진: 플랜과 관계없이 30일 후 삭제 (개인정보처리방침 고지 내용)
+// - 옷 사진: 옷장에 없는 파일만 하루 뒤 삭제
+// ?dry=1 이면 지우지 않고 대상 목록만 돌려준다
 export async function GET(request: NextRequest) {
   // CRON_SECRET이 비어 있으면 "Bearer undefined"로 통과되는 것을 막음
   const secret = process.env.CRON_SECRET;
@@ -11,62 +19,128 @@ export async function GET(request: NextRequest) {
   if (!secret || authHeader !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const dry = request.nextUrl.searchParams.get("dry") === "1";
+  const cutoff = new Date(Date.now() - 30 * DAY);
 
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - 30);
+  const proIds = await fetchAll<{ id: string }>("users", "id", (q) => q.eq("plan", "pro"));
+  if (!proIds) return NextResponse.json({ error: "users query failed" }, { status: 500 });
+  const pro = new Set(proIds.map((u) => u.id));
 
-  // 30일 지난 done 레코드 중 Pro가 아닌 유저 조회
-  const { data: oldTryOns, error } = await supabaseAdmin
-    .from("try_ons")
-    .select("id, result_url, user_id, users(plan)")
-    .eq("status", "done")
-    .lt("created_at", cutoff.toISOString())
-    .not("result_url", "is", null);
+  const expired = await expireOldResults(cutoff, pro, dry);
+  if (!expired) return NextResponse.json({ error: "try_ons query failed" }, { status: 500 });
 
-  if (error) {
-    console.error("[cleanup] Query failed:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  // DB 기록이 이미 없는 파일도 빠지지 않도록 저장소를 직접 훑는다
+  const oldResults: string[] = [];
+  const oldPersons: string[] = [];
+  const garmentFiles: string[] = [];
+  const dayAgo = new Date(Date.now() - DAY); // 링크 미리보기 후 아직 저장 전인 옷은 하루 기다림
+
+  for (const folder of (await listAll("")).filter((f) => f.id === null)) {
+    garmentFiles.push(...olderThan(await listAll(folder.name), folder.name, dayAgo));
+    if (folder.name === "parsed") continue;
+
+    const person = `${folder.name}/person`;
+    oldPersons.push(...olderThan(await listAll(person), person, cutoff));
+    if (!pro.has(folder.name)) {
+      const results = `${folder.name}/results`;
+      oldResults.push(...olderThan(await listAll(results), results, cutoff));
+    }
+  }
+  const unusedGarments = await filterUnused(garmentFiles);
+
+  if (dry) {
+    return NextResponse.json({ dry, expired: expired.done, oldResults, oldPersons, unusedGarments });
   }
 
-  let deleted = 0;
-  for (const item of oldTryOns ?? []) {
-    const plan = (item.users as { plan?: string } | null)?.plan ?? "free";
-    if (plan === "pro") continue; // Pro 유저는 보존
+  const summary = {
+    expired: expired.done,
+    expireFailed: expired.failed,
+    resultFiles: await removeFiles(oldResults),
+    personFiles: await removeFiles(oldPersons),
+    garmentFiles: await removeFiles(unusedGarments),
+  };
+  console.log("[cleanup]", JSON.stringify(summary));
+  return NextResponse.json(summary);
+}
 
-    // Supabase Storage에서 이미지 삭제
-    if (item.result_url?.includes("/storage/")) {
-      const path = item.result_url.split("/garments/")[1];
-      if (path) {
-        await supabaseAdmin.storage.from("garments").remove([path]);
+// 30일 지난 결과: 파일이 지워진 것만 "기간 만료"로 표시. 실패하면 그대로 두어 다음 날 다시 시도
+async function expireOldResults(cutoff: Date, pro: Set<string>, dry: boolean) {
+  const { data, error } = await supabaseAdmin
+    .from("try_ons")
+    .select("id, result_url, user_id")
+    .eq("status", "done")
+    .lt("created_at", cutoff.toISOString())
+    .not("result_url", "is", null)
+    .order("created_at");
+  if (error) {
+    console.error("[cleanup] try_ons query failed:", error.message);
+    return null;
+  }
+
+  let done = 0;
+  let failed = 0;
+  for (const item of data ?? []) {
+    if (pro.has(item.user_id)) continue;
+    if (dry) {
+      done++;
+      continue;
+    }
+
+    const path = pathFromPublicUrl(item.result_url);
+    if (path) {
+      const { error: removeError } = await supabaseAdmin.storage.from("garments").remove([path]);
+      if (removeError) {
+        console.error("[cleanup] result remove failed:", item.id, removeError.message);
+        failed++;
+        continue;
       }
     }
 
-    // DB result_url 초기화 (레코드는 남김)
-    await supabaseAdmin
+    const { error: updateError } = await supabaseAdmin
       .from("try_ons")
       .update({ result_url: null, status: "expired" })
       .eq("id", item.id);
-
-    deleted++;
+    if (updateError) {
+      console.error("[cleanup] try_on update failed:", item.id, updateError.message);
+      failed++;
+    } else done++;
   }
-
-  // 사용자가 올린 전신 사진: 플랜과 관계없이 30일 후 삭제 (개인정보처리방침 고지 내용)
-  const personDeleted = await deleteOldPersonPhotos(cutoff);
-
-  console.log(`[cleanup] 결과 이미지 ${deleted}개, 전신 사진 ${personDeleted}개 삭제 완료`);
-  return NextResponse.json({ deleted, scanned: oldTryOns?.length ?? 0, personDeleted });
+  return { done, failed };
 }
 
-// 경로 구조: {userId}/person/{timestamp}.{ext}
-async function deleteOldPersonPhotos(cutoff: Date) {
-  let removed = 0;
-  const userFolders = (await listAll("")).filter((f) => f.id === null && f.name !== "parsed");
-  for (const folder of userFolders) {
-    const prefix = `${folder.name}/person`;
-    const old = (await listAll(prefix))
-      .filter((f) => f.id !== null && f.created_at && new Date(f.created_at) < cutoff)
-      .map((f) => `${prefix}/${f.name}`);
-    removed += await removeFiles(old);
+function olderThan(items: StorageItem[], prefix: string, limit: Date): string[] {
+  return items
+    .filter((f) => f.id !== null && f.created_at && new Date(f.created_at) < limit)
+    .map((f) => `${prefix}/${f.name}`);
+}
+
+// 어느 옷장에도 없는 옷 사진만 고른다. 옷장 조회가 실패하면 아무것도 지우지 않음
+async function filterUnused(files: string[]): Promise<string[]> {
+  if (files.length === 0) return [];
+  const rows = await fetchAll<{ image_url: string }>("garments", "id, image_url");
+  if (!rows) return [];
+  const urls = new Set(rows.map((r) => r.image_url));
+  const paths = new Set(rows.map((r) => pathFromPublicUrl(r.image_url)));
+  return files.filter((f) => !paths.has(f) && !urls.has(storageUrl(f)));
+}
+
+// 1,000행 제한을 넘어 전부 조회. 도중에 실패하면 null (일부만 보고 지우는 일을 막음)
+async function fetchAll<T>(
+  table: string,
+  columns: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  refine: (q: any) => any = (q) => q,
+): Promise<T[] | null> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await refine(supabaseAdmin.from(table).select(columns))
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) {
+      console.error(`[cleanup] ${table} query failed:`, error.message);
+      return null;
+    }
+    rows.push(...((data ?? []) as T[]));
+    if (!data || data.length < PAGE) return rows;
   }
-  return removed;
 }

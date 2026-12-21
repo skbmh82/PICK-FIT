@@ -27,8 +27,9 @@ export default function WardrobeGrid({ garments }: { garments: Garment[] }) {
     if (!confirm(t("wardrobe.confirmDelete"))) return;
     setEditing(null);
     setDeletingId(id);
-    await deleteGarment(id);
+    const r = await deleteGarment(id);
     setDeletingId(null);
+    if (r?.error) alert(r.error);
   }
 
   function changeCategory(id: string, category: Category) {

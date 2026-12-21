@@ -26,7 +26,7 @@ create table if not exists public.garments (
 create table if not exists public.try_ons (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references public.users(id) on delete cascade,
-  garment_id uuid not null references public.garments(id) on delete cascade,
+  garment_id uuid references public.garments(id) on delete set null, -- 옷을 지워도 피팅 결과는 남김
   result_url text,
   status     text not null default 'pending' check (status in ('pending', 'processing', 'done', 'failed')),
   prediction_id text,  -- Replicate 예측 ID (중복 실행 방지·폴링 재개용)

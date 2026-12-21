@@ -38,9 +38,9 @@ export async function removeFiles(paths: string[]): Promise<number> {
   let removed = 0;
   for (let i = 0; i < paths.length; i += 100) {
     const batch = paths.slice(i, i + 100);
-    const { error } = await supabaseAdmin.storage.from(BUCKET).remove(batch);
+    const { data, error } = await supabaseAdmin.storage.from(BUCKET).remove(batch);
     if (error) console.error("[storage] remove failed:", error.message);
-    else removed += batch.length;
+    else removed += data?.length ?? 0; // 실제로 지워진 파일 수
   }
   return removed;
 }
