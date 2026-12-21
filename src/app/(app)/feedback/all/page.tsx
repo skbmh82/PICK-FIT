@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isAdmin } from "@/lib/feedback/admin";
+import { REASONS, splitReason, type Reason } from "@/lib/feedback/reasons";
 import FeedbackAdminButtons from "@/components/FeedbackAdminButtons";
 
 type Row = {
@@ -24,6 +25,13 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   rejected: { label: "확인 완료", cls: "text-gray-500 bg-gray-100" },
 };
 
+const REASON_LABEL: Record<Reason, string> = {
+  garment: "옷이 달라요",
+  body: "몸·얼굴이 어색해요",
+  cut: "사진이 잘렸어요",
+  style: "나와 안 어울려요",
+};
+
 // 운영자 전용: 모든 유저의 한마디 + 피팅 평가
 export default async function AllFeedbackPage() {
   const supabase = await createClient();
@@ -38,7 +46,14 @@ export default async function AllFeedbackPage() {
       .select("*", { count: "exact", head: true })
       .eq("kind", "rating")
       .eq("rating", r);
-  const [{ data, error }, { count: up }, { count: down }] = await Promise.all([
+  const countReason = (r: Reason) =>
+    supabaseAdmin
+      .from("feedback")
+      .select("*", { count: "exact", head: true })
+      .eq("kind", "rating")
+      .eq("rating", -1)
+      .like("message", `[${r}]%`);
+  const [{ data, error }, { count: up }, { count: down }, reasonCounts] = await Promise.all([
     supabaseAdmin
       .from("feedback")
       .select("id, kind, rating, message, lang, status, reward_granted, created_at, users(pi_username)")
@@ -47,6 +62,7 @@ export default async function AllFeedbackPage() {
       .limit(100),
     countRating(1),
     countRating(-1),
+    Promise.all(REASONS.map(countReason)),
   ]);
   if (error) console.error("[feedback] list failed:", error.message);
   const rows = (data ?? []) as unknown as Row[];
@@ -62,7 +78,7 @@ export default async function AllFeedbackPage() {
         <h1 className="text-lg font-bold text-gray-900">전체 의견 (운영자)</h1>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 mb-5">
+      <div className="grid grid-cols-2 gap-3 mb-3">
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 text-center">
           <p className="text-xl font-extrabold text-gray-900">👍 {up ?? "-"}</p>
           <p className="text-xs text-gray-500 mt-1">피팅 결과 좋아요</p>
@@ -73,6 +89,16 @@ export default async function AllFeedbackPage() {
         </div>
       </div>
 
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-4 py-3 mb-5">
+        <p className="text-xs font-bold text-gray-500 mb-2">👎 이유</p>
+        {REASONS.map((r, i) => (
+          <div key={r} className="flex justify-between text-sm text-gray-700 py-0.5">
+            <span>{REASON_LABEL[r]}</span>
+            <b>{reasonCounts[i].count ?? "-"}</b>
+          </div>
+        ))}
+      </div>
+
       {error ? (
         <p className="text-sm text-red-500 text-center py-10">의견을 불러오지 못했어요.</p>
       ) : rows.length === 0 ? (
@@ -81,6 +107,8 @@ export default async function AllFeedbackPage() {
         <div className="space-y-3">
           {rows.map((f) => {
             const st = STATUS[f.status] ?? STATUS.new;
+            const { reason, text } =
+              f.kind === "rating" ? splitReason(f.message) : { reason: null, text: f.message ?? "" };
             return (
               <div key={f.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -103,8 +131,18 @@ export default async function AllFeedbackPage() {
                     {f.reward_granted && f.status !== "adopted" && " · 채택"}
                   </span>
                 </div>
-                <p className="text-sm text-gray-800 whitespace-pre-wrap break-words">{f.message}</p>
-                <FeedbackAdminButtons id={f.id} status={f.status} rewarded={f.reward_granted} />
+                {reason && (
+                  <span className="inline-block text-xs font-medium text-violet-700 bg-violet-50 rounded-lg px-2 py-1 mb-1">
+                    {REASON_LABEL[reason]}
+                  </span>
+                )}
+                {/* 이유 버튼만 누른 평가는 채택할 글이 없으므로 처리 버튼을 숨김 */}
+                {text && (
+                  <>
+                    <p className="text-sm text-gray-800 whitespace-pre-wrap break-words">{text}</p>
+                    <FeedbackAdminButtons id={f.id} status={f.status} rewarded={f.reward_granted} />
+                  </>
+                )}
               </div>
             );
           })}

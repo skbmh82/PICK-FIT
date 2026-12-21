@@ -1,12 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getLang } from "@/lib/i18n/server";
+import { isReason, joinReason, splitReason } from "@/lib/feedback/reasons";
 import { NextRequest, NextResponse } from "next/server";
 
 const MAX_LEN = 1000;
 const DAILY_LIMIT = 10; // 한 사람이 하루에 보낼 수 있는 한마디 수 (도배 방지)
 
-// 의견 보내기: { message } = 한마디, { tryOnId, rating(1|-1), message? } = 피팅 결과 평가
+// 의견 보내기: { message } = 한마디, { tryOnId, rating(1|-1), reason?, message? } = 피팅 결과 평가
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -41,12 +42,13 @@ export async function POST(request: NextRequest) {
       .eq("try_on_id", tryOn.id)
       .eq("kind", "rating")
       .maybeSingle();
+    // 이유는 👎일 때만. 새로 보낸 값이 없으면 앞서 저장한 이유·글을 유지
+    const old = splitReason(existing?.message ?? null);
+    const reason = rating === 1 ? null : isReason(body.reason) ? body.reason : old.reason;
+    const saved = joinReason(reason, (message || old.text).slice(0, MAX_LEN - 20));
     const { error } = existing
-      ? await supabaseAdmin
-          .from("feedback")
-          .update({ rating, message: message || existing.message })
-          .eq("id", existing.id)
-      : await supabaseAdmin.from("feedback").insert({ ...row, message: message || null });
+      ? await supabaseAdmin.from("feedback").update({ rating, message: saved }).eq("id", existing.id)
+      : await supabaseAdmin.from("feedback").insert({ ...row, message: saved });
     if (error) return NextResponse.json({ error: "failed" }, { status: 500 });
     return NextResponse.json({ ok: true });
   }

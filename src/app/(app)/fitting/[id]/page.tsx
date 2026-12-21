@@ -323,6 +323,11 @@ function FittingResultInner() {
           <p className="text-xs text-gray-400">{t("result.elapsed", { n: elapsed })}</p>
         </div>
 
+        {/* 베타 안내 — 기다리는 동안 항상 보이게 고정 */}
+        <p className="rounded-2xl bg-amber-50 border border-amber-100 px-4 py-3 mb-3 text-xs text-amber-800 leading-relaxed break-keep">
+          🧪 {t("result.betaNotice")}
+        </p>
+
         {/* 팁 카드 */}
         <div
           className="rounded-2xl bg-gradient-to-br from-violet-50 to-fuchsia-50 border border-violet-100 p-4 flex-1 flex flex-col justify-center transition-opacity duration-400"
@@ -394,11 +399,12 @@ function FittingResultInner() {
         type="button"
         onClick={() => setViewerIndex(0)}
         aria-label={t("result.viewLarge")}
-        className="block w-full rounded-2xl overflow-hidden bg-gray-100 mb-4 aspect-[3/4] cursor-zoom-in"
+        className="block w-full rounded-2xl overflow-hidden bg-gray-100 mb-2 aspect-[3/4] cursor-zoom-in"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={resultUrl!} alt={t("alt.result")} className="w-full h-full object-cover" />
       </button>
+      <p className="mb-4 text-center text-xs text-gray-500 leading-relaxed break-keep text-balance">{t("result.aiNote")}</p>
       <div className="flex gap-3 mb-6">
         <div className="flex-1 text-center">
           <div className="rounded-xl overflow-hidden aspect-[3/4] bg-gray-100 mb-1">
