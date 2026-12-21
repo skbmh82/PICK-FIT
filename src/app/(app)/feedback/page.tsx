@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { CONTACT_EMAIL } from "@/lib/legal/privacy";
+import { isAdmin } from "@/lib/feedback/admin";
 import FeedbackForm from "@/components/FeedbackForm";
 
 const FEEDBACK_REWARD = 5; // 채택 시 지급 FIT (adopt_feedback 기본값과 같게)
@@ -13,7 +14,7 @@ const RECENT: { icon: string; text: MessageKey; date: string }[] = [
   { icon: "🌐", text: "fb.ch3", date: "12.18" },
 ];
 
-const STATUS:Record<string, { label: MessageKey; cls: string }> = {
+const STATUS: Record<string, { label: MessageKey; cls: string }> = {
   new: { label: "fb.st.new", cls: "text-gray-500 bg-gray-100" },
   adopted: { label: "fb.st.adopted", cls: "text-fuchsia-700 bg-fuchsia-50" },
   done: { label: "fb.st.done", cls: "text-emerald-700 bg-emerald-50" },
@@ -46,6 +47,17 @@ export default async function FeedbackPage() {
         </Link>
         <h1 className="text-lg font-bold text-gray-900">{t("fb.title")}</h1>
       </div>
+
+      {/* 운영자에게만 보이는 버튼 (화면 접근은 /feedback/all에서 다시 확인) */}
+      {isAdmin(user?.id) && (
+        <Link
+          href="/feedback/all"
+          className="flex items-center justify-between rounded-2xl bg-gray-900 text-white text-sm font-semibold px-4 py-3 mb-4"
+        >
+          <span>📋 전체 의견 보기 (운영자)</span>
+          <span>›</span>
+        </Link>
+      )}
 
       <div className="rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 p-5 mb-4 shadow-lg shadow-violet-200">
         <p className="text-2xl mb-2">💬</p>
