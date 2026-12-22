@@ -93,7 +93,7 @@ function FittingNewInner() {
       <div className="bg-violet-50 rounded-2xl p-4 mb-4">
         <p className="text-sm font-bold text-violet-700 mb-2">📸 {t("fitnew.tipsTitle")}</p>
         <ul className="text-sm text-violet-700 space-y-1.5">
-          {(["fitnew.tip1", "fitnew.tip2", "fitnew.tip3"] as const).map((k) => (
+          {(["fitnew.tip1", "fitnew.tip2", "fitnew.tip4", "fitnew.tip3"] as const).map((k) => (
             <li key={k} className="flex gap-2">
               <span className="text-violet-400">✓</span>
               {t(k)}
