@@ -11,7 +11,7 @@ type Props = {
   className?: string;
 };
 
-// 오늘의 이용권 결제 버튼 (Pi Browser 전용)
+// Pi 이용권 결제 버튼 (Pi Browser 전용)
 export default function BuyPassButton({ price, tryOns, onBought, className }: Props) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);

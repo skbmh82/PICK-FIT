@@ -162,7 +162,7 @@ function ensureAuth(Pi: PiSdk) {
 
 export type BuyResult = { ok: true } | { ok: false; error: "cancelled" | "failed" | "not_pi_browser" | "limit" };
 
-// 오늘의 이용권 결제: 금액·상품은 서버에서 다시 검증함
+// Pi 이용권 결제: 금액·상품은 서버에서 다시 검증함
 export async function buyDailyPass(amount: number, memo: string): Promise<BuyResult> {
   if (!PI_SANDBOX && !isPiBrowser()) return { ok: false, error: "not_pi_browser" };
   try {

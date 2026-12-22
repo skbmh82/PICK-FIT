@@ -23,7 +23,7 @@ type Props = {
   passLeft: number;
   passTotal: number;
   welcomeUntil?: string | null; // 가입 환영 이용권 마감일
-  buy?: { price: number; tryOns: number }; // 다 쓰면 오늘의 이용권 구매
+  buy?: { price: number; tryOns: number }; // 다 쓰면 Pi 이용권 구매
   boughtToday?: boolean; // 오늘 이미 구매함 (하루 1번)
   fitCost: number;
   daily: number;

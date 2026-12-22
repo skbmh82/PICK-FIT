@@ -48,7 +48,7 @@ export const TERMS: Record<"ko" | "en", LegalDoc> = {
         body: [
           "- 유료 이용권과 멤버십은 Pi Network 결제를 통해 구매할 수 있으며, 결제는 Pi Network의 정책을 따릅니다.",
           "- 결제는 실제 Pi로 이루어지며, Pi로만 결제할 수 있습니다.",
-          "- 오늘의 이용권은 구매한 날(한국 시간) 자정까지 사용할 수 있고, 1인 하루 1번 구매할 수 있습니다.",
+          "- Pi 이용권은 다 사용할 때까지 유지되며, 1인 하루 1번 구매할 수 있습니다.",
           "- 베타 기간의 이용권 가격·구성과 멤버십은 조정될 수 있으며, 변경 시 미리 안내합니다.",
           "- 디지털 이용권의 특성상 이미 사용한 이용권은 청약철회(환불)가 제한됩니다. 사용하지 않은 이용권의 환불은 문의처로 요청할 수 있습니다.",
         ],
@@ -145,7 +145,7 @@ export const TERMS: Record<"ko" | "en", LegalDoc> = {
         body: [
           "- Paid passes and memberships can be purchased with Pi Network payments, which are subject to Pi Network's policies.",
           "- Payments are made in real Pi, and Pi is the only accepted payment method.",
-          "- A daily pass can be used until midnight (KST) on the day of purchase, and each person can buy one per day.",
+          "- A Pi pass stays valid until it is used up, and each person can buy one per day.",
           "- During the beta, pass prices, pass contents and memberships may change. We will notify you in advance.",
           "- Because passes are digital goods, passes that have already been used cannot be refunded. You may request a refund of unused passes by contacting us.",
         ],
