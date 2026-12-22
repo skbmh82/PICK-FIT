@@ -9,11 +9,12 @@ type Props = {
   index: number;
   onIndexChange: (index: number) => void;
   onClose: () => void;
+  startSave?: boolean; // 열자마자 저장 진행 (결과 화면의 [저장] 버튼)
 };
 
 // 전체 화면 이미지 뷰어: 화면에 맞춰 크게 보기, 좌우 이동(버튼·키보드·스와이프), ESC/배경 클릭으로 닫기
 // 두 손가락으로 벌려 확대(최대 4배), 확대 중엔 한 손가락으로 이동, 두 번 탭하면 확대/원래대로
-export default function ImageViewer({ images, index, onIndexChange, onClose }: Props) {
+export default function ImageViewer({ images, index, onIndexChange, onClose, startSave }: Props) {
   const { t } = useT();
   const touchStartX = useRef<number | null>(null);
   const areaRef = useRef<HTMLDivElement>(null);
@@ -27,7 +28,8 @@ export default function ImageViewer({ images, index, onIndexChange, onClose }: P
   const [touching, setTouching] = useState(false); // 손가락이 닿아 있는 동안엔 애니메이션 끔
   const [busy, setBusy] = useState<"save" | "share" | null>(null);
   const [note, setNote] = useState(""); // 저장 안내 (Pi Browser)
-  const [guide, setGuide] = useState(false); // Pi Browser 저장 방법 안내 창
+  // Pi Browser 저장 방법 안내 창 (결과 화면 [저장]으로 열면 바로 표시)
+  const [guide, setGuide] = useState(() => !!startSave && isPiBrowser());
 
   async function openForSave() {
     setGuide(false);

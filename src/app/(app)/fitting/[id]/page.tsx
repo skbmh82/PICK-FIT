@@ -177,6 +177,7 @@ function FittingResultInner() {
   const [stageIdx, setStageIdx] = useState(0);
   const [tipVisible, setTipVisible] = useState(true);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [startSave, setStartSave] = useState(false);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 경과 시간
@@ -392,12 +393,19 @@ function FittingResultInner() {
           images={[resultUrl!]}
           index={0}
           onIndexChange={setViewerIndex}
-          onClose={() => setViewerIndex(null)}
+          onClose={() => {
+            setViewerIndex(null);
+            setStartSave(false);
+          }}
+          startSave={startSave}
         />
       )}
       <button
         type="button"
-        onClick={() => setViewerIndex(0)}
+        onClick={() => {
+          setStartSave(false);
+          setViewerIndex(0);
+        }}
         aria-label={t("result.viewLarge")}
         className="block w-full rounded-2xl overflow-hidden bg-gray-100 mb-2 aspect-[3/4] cursor-zoom-in"
       >
@@ -424,13 +432,17 @@ function FittingResultInner() {
       </div>
       <TryOnRating tryOnId={id} />
       <div className="flex gap-3">
-        <a
-          href={resultUrl!}
-          download="pickfit-result.jpg"
+        {/* 링크로 사진을 열면 Pi Browser에서 원본 크기로 잘려 보임 → 크게 보기 화면의 저장 방식 사용 */}
+        <button
+          type="button"
+          onClick={() => {
+            setStartSave(true);
+            setViewerIndex(0);
+          }}
           className="flex-1 py-3 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-medium rounded-2xl text-center"
         >
           {t("result.save")}
-        </a>
+        </button>
         <Link
           href="/wardrobe"
           className="flex-1 py-3 border border-violet-200 text-violet-600 text-sm font-medium rounded-2xl text-center"
