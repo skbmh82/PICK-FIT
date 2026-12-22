@@ -29,7 +29,6 @@ const REASON_LABEL: Record<Reason, string> = {
   garment: "옷이 달라요",
   body: "몸·얼굴이 어색해요",
   cut: "사진이 잘렸어요",
-  style: "나와 안 어울려요",
 };
 
 // 운영자 전용: 모든 유저의 한마디 + 피팅 평가
@@ -53,7 +52,13 @@ export default async function AllFeedbackPage() {
       .eq("kind", "rating")
       .eq("rating", -1)
       .like("message", `[${r}]%`);
-  const [{ data, error }, { count: up }, { count: down }, reasonCounts] = await Promise.all([
+  const countSuit = (r: 1 | -1) =>
+    supabaseAdmin
+      .from("feedback")
+      .select("*", { count: "exact", head: true })
+      .eq("kind", "suit")
+      .eq("rating", r);
+  const [{ data, error }, { count: up }, { count: down }, reasonCounts, { count: suitYes }, { count: suitNo }] = await Promise.all([
     supabaseAdmin
       .from("feedback")
       .select("id, kind, rating, message, lang, status, reward_granted, created_at, users(pi_username)")
@@ -63,6 +68,8 @@ export default async function AllFeedbackPage() {
     countRating(1),
     countRating(-1),
     Promise.all(REASONS.map(countReason)),
+    countSuit(1),
+    countSuit(-1),
   ]);
   if (error) console.error("[feedback] list failed:", error.message);
   const rows = (data ?? []) as unknown as Row[];
@@ -80,12 +87,23 @@ export default async function AllFeedbackPage() {
 
       <div className="grid grid-cols-2 gap-3 mb-3">
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 text-center">
+          <p className="text-xl font-extrabold text-gray-900">😍 {suitYes ?? "-"}</p>
+          <p className="text-xs text-gray-500 mt-1">잘 어울리는 옷 찾음</p>
+        </div>
+        <div className="bg-fuchsia-50 rounded-2xl border border-fuchsia-100 shadow-sm p-4 text-center">
+          <p className="text-xl font-extrabold text-fuchsia-700">🙅 {suitNo ?? "-"}</p>
+          <p className="text-xs text-fuchsia-700 mt-1">사기 전에 걸러낸 옷</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 mb-3">
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 text-center">
           <p className="text-xl font-extrabold text-gray-900">👍 {up ?? "-"}</p>
-          <p className="text-xs text-gray-500 mt-1">피팅 결과 좋아요</p>
+          <p className="text-xs text-gray-500 mt-1">AI 결과 자연스러워요</p>
         </div>
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 text-center">
           <p className="text-xl font-extrabold text-gray-900">👎 {down ?? "-"}</p>
-          <p className="text-xs text-gray-500 mt-1">피팅 결과 아쉬워요</p>
+          <p className="text-xs text-gray-500 mt-1">AI 결과 아쉬워요</p>
         </div>
       </div>
 

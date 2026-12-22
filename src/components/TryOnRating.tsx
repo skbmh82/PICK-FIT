@@ -4,9 +4,10 @@ import { useRef, useState } from "react";
 import { useT } from "@/lib/i18n/client";
 import { REASONS, type Reason } from "@/lib/feedback/reasons";
 
-// 피팅 결과 화면: 👍👎 + (👎) 이유 고르기 + (선택) 한마디
+// 피팅 결과 화면: "나랑 어울려요?" + AI 결과 품질 👍👎 + (👎) 이유 고르기 + (선택) 한마디
 export default function TryOnRating({ tryOnId }: { tryOnId: string }) {
   const { t } = useT();
+  const [suit, setSuit] = useState<1 | -1 | null>(null);
   const [rating, setRating] = useState<1 | -1 | null>(null);
   const [reason, setReason] = useState<Reason | null>(null);
   const [text, setText] = useState("");
@@ -30,6 +31,16 @@ export default function TryOnRating({ tryOnId }: { tryOnId: string }) {
     pending.current = pending.current.then(() => post(r)).catch(() => false);
   }
 
+  // 안 어울려요 = 사기 전에 걸러낸 것 (피팅이 제 역할을 한 결과)
+  function pickSuit(v: 1 | -1) {
+    setSuit(v);
+    fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tryOnId, suit: v }),
+    }).catch(() => {});
+  }
+
   function pickReason(v: Reason) {
     setReason(v);
     pending.current = pending.current.then(() => post(-1, { reason: v })).catch(() => false);
@@ -45,15 +56,51 @@ export default function TryOnRating({ tryOnId }: { tryOnId: string }) {
     if (ok) setDone(true);
   }
 
+  const suitCard = (
+    <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-4 mb-3">
+      <p className="text-sm font-bold text-gray-900 text-center mb-3">{t("suit.q")}</p>
+      <div className="flex gap-2">
+        {([
+          [1, "😍", t("suit.yes")],
+          [-1, "🙅", t("suit.no")],
+        ] as const).map(([v, icon, label]) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => pickSuit(v)}
+            aria-pressed={suit === v}
+            className={`flex-1 py-2.5 rounded-xl text-sm font-medium border transition ${
+              suit === v
+                ? "border-fuchsia-500 bg-fuchsia-50 text-fuchsia-700"
+                : "border-gray-200 text-gray-600 hover:bg-gray-50"
+            }`}
+          >
+            {icon} {label}
+          </button>
+        ))}
+      </div>
+      {suit && (
+        <p className="mt-3 rounded-xl bg-fuchsia-50 px-3 py-2 text-sm text-fuchsia-700 text-center break-keep">
+          {t(suit === 1 ? "suit.yesMsg" : "suit.noMsg")}
+        </p>
+      )}
+    </div>
+  );
+
   if (done) {
     return (
-      <div className="rounded-2xl bg-violet-50 border border-violet-100 p-4 mb-4 text-center">
-        <p className="text-sm font-medium text-violet-700">{t("rate.thanks")}</p>
-      </div>
+      <>
+        {suitCard}
+        <div className="rounded-2xl bg-violet-50 border border-violet-100 p-4 mb-4 text-center">
+          <p className="text-sm font-medium text-violet-700">{t("rate.thanks")}</p>
+        </div>
+      </>
     );
   }
 
   return (
+    <>
+    {suitCard}
     <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-4 mb-4">
       <p className="text-sm font-bold text-gray-900 text-center mb-3">{t("rate.q")}</p>
       <div className="flex gap-2">
@@ -78,7 +125,7 @@ export default function TryOnRating({ tryOnId }: { tryOnId: string }) {
       {rating === -1 && (
         <div className="mt-3">
           <p className="text-xs text-gray-500 text-center mb-2">{t("rate.why")}</p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {REASONS.map((v) => (
               <button
                 key={v}
@@ -126,5 +173,6 @@ export default function TryOnRating({ tryOnId }: { tryOnId: string }) {
         </div>
       )}
     </div>
+    </>
   );
 }

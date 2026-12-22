@@ -20,6 +20,36 @@ export async function POST(request: NextRequest) {
     typeof body.message === "string" ? body.message.trim().slice(0, MAX_LEN) : "";
   const lang = await getLang();
 
+  // ── "이 옷, 나랑 어울려요?" (피팅 하나당 1개, 다시 보내면 수정) ──
+  if (body.tryOnId && body.suit !== undefined) {
+    const suit = body.suit === 1 || body.suit === -1 ? body.suit : null;
+    if (!suit || typeof body.tryOnId !== "string") {
+      return NextResponse.json({ error: "bad_request" }, { status: 400 });
+    }
+    const { data: tryOn } = await supabase
+      .from("try_ons")
+      .select("id")
+      .eq("id", body.tryOnId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (!tryOn) return NextResponse.json({ error: "not_found" }, { status: 404 });
+
+    const { data: existing } = await supabaseAdmin
+      .from("feedback")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("try_on_id", tryOn.id)
+      .eq("kind", "suit")
+      .maybeSingle();
+    const { error } = existing
+      ? await supabaseAdmin.from("feedback").update({ rating: suit }).eq("id", existing.id)
+      : await supabaseAdmin
+          .from("feedback")
+          .insert({ user_id: user.id, kind: "suit", rating: suit, try_on_id: tryOn.id, lang });
+    if (error) return NextResponse.json({ error: "failed" }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
+
   // ── 피팅 결과 평가 (피팅 하나당 1개, 다시 보내면 수정) ──
   if (body.tryOnId) {
     const rating = body.rating === 1 || body.rating === -1 ? body.rating : null;
