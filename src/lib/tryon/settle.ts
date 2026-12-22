@@ -10,26 +10,37 @@ const replicate = new Replicate({ auth: process.env.REPLICATE_API_TOKEN });
 
 const STUCK_MS = 3 * 60 * 1000;
 
-// AI 결과를 Storage에 영구 저장하고 피팅을 완료 처리. 저장된 주소(또는 실패 시 원본 주소)를 반환
-export async function saveTryOnResult(userId: string, tryOnId: string, output: unknown): Promise<string> {
-  const replicateUrl = Array.isArray(output) ? String(output[0]) : String(output);
+// AI 결과를 Storage에 영구 저장하고 피팅을 완료 처리. 저장된 주소를 반환
+// 결과 사진을 받을 수 없으면(Replicate는 1시간 뒤 삭제) 실패 처리하고 이용권을 돌려준 뒤 null
+export async function saveTryOnResult(userId: string, tryOnId: string, output: unknown): Promise<string | null> {
+  const first = Array.isArray(output) ? output[0] : output;
+  const replicateUrl = typeof first === "string" && /^https?:\/\//.test(first) ? first : null;
+  if (!replicateUrl) {
+    console.error("[tryon] result missing (expired?):", tryOnId);
+    await failTryOn(userId, tryOnId);
+    return null;
+  }
 
-  // Replicate URL은 24시간 후 만료 → Supabase Storage에 영구 저장
-  let resultUrl = replicateUrl;
+  // Replicate 결과는 1시간 뒤 삭제 → Supabase Storage에 영구 저장
+  let buffer: ArrayBuffer;
   try {
     const imgRes = await fetch(replicateUrl);
-    if (imgRes.ok) {
-      const buffer = await imgRes.arrayBuffer();
-      const path = `${userId}/results/${tryOnId}.jpg`;
-      const { error: uploadErr } = await supabaseAdmin.storage
-        .from("garments")
-        .upload(path, buffer, { contentType: "image/jpeg", upsert: true });
-      if (!uploadErr) resultUrl = storageUrl(path);
-      else console.error("[tryon] Storage upload failed:", uploadErr.message);
-    }
+    if (!imgRes.ok) throw new Error(`HTTP ${imgRes.status}`);
+    buffer = await imgRes.arrayBuffer();
   } catch (e) {
-    console.error("[tryon] Image download failed:", e);
+    console.error("[tryon] result download failed:", tryOnId, e);
+    await failTryOn(userId, tryOnId);
+    return null;
   }
+
+  // 저장소 업로드가 실패하면 원본 주소라도 남김 (1시간 동안은 볼 수 있음)
+  let resultUrl = replicateUrl;
+  const path = `${userId}/results/${tryOnId}.jpg`;
+  const { error: uploadErr } = await supabaseAdmin.storage
+    .from("garments")
+    .upload(path, buffer, { contentType: "image/jpeg", upsert: true });
+  if (!uploadErr) resultUrl = storageUrl(path);
+  else console.error("[tryon] Storage upload failed:", uploadErr.message);
 
   const { error } = await supabaseAdmin
     .from("try_ons")
@@ -44,7 +55,7 @@ export async function saveTryOnResult(userId: string, tryOnId: string, output: u
   return resultUrl;
 }
 
-// 진행 중으로 남은 내 피팅 정리 (페이지 로드 시 호출). 바뀐 게 있으면 true
+// 진행 중으로 남은 내 피팅 정리 (페이지 로드 시 호출, AI 완료 알림(webhook)이 빠졌을 때의 백업). 바뀐 게 있으면 true
 export async function settleStuckTryOns(userId: string): Promise<boolean> {
   const { data: rows } = await supabaseAdmin
     .from("try_ons")

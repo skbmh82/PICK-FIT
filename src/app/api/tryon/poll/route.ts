@@ -51,6 +51,7 @@ export async function GET(request: NextRequest) {
 
   if (prediction.status === "succeeded") {
     const resultUrl = await saveTryOnResult(user.id, tryOnId, prediction.output);
+    if (!resultUrl) return NextResponse.json({ status: "failed", error: t("tryon.fetchFailed") });
     return NextResponse.json({ status: "done", resultUrl: await signUrl(resultUrl, user.id) });
   }
 

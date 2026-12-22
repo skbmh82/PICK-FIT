@@ -73,6 +73,10 @@ export async function POST(request: NextRequest) {
   };
   const idmCategory = categoryMap[rawCategory] ?? "upper_body";
 
+  // AI가 끝나면 Replicate가 서버에 알려줌 → 사용자가 화면을 떠나도 결과를 저장 (api/tryon/webhook)
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const webhook = host ? { webhook: `https://${host}/api/tryon/webhook`, webhook_events_filter: ["completed" as const] } : {};
+
   const maxAttempts = 4;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
@@ -88,6 +92,7 @@ export async function POST(request: NextRequest) {
           denoise_steps: 40,
           seed: 42,
         },
+        ...webhook,
       });
       await supabaseAdmin.from("try_ons").update({ prediction_id: prediction.id }).eq("id", tryOnId).eq("user_id", user.id);
       return NextResponse.json({ predictionId: prediction.id });

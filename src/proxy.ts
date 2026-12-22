@@ -43,6 +43,7 @@ export async function proxy(request: NextRequest) {
     "/privacy",
     "/terms",
     "/api/cleanup",
+    "/api/tryon/webhook", // Replicate 완료 알림 — 내용은 믿지 않고 Replicate에 직접 다시 조회
     "/validation-key.txt",
     "/api/auth/pi",
   ];
