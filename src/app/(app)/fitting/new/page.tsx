@@ -1,14 +1,15 @@
 "use client";
 
-import { startTryOn, getLastPersonPhoto } from "@/lib/tryon/actions";
+import { startTryOn, getLastPersonPhoto, deleteMyPersonPhotos } from "@/lib/tryon/actions";
 import { getMyFitStatus, type MyFitStatus } from "@/lib/rewards/actions";
 import { PASS_LABELS, activePass } from "@/lib/rewards/config";
-import BuyPassButton from "@/components/BuyPassButton";
+import PiPassOffer from "@/components/PiPassOffer";
+import PhotoPrivacyCard, { PHOTO_OK_KEY } from "@/components/PhotoPrivacyCard";
 import { shrinkImage } from "@/lib/image/shrink";
 import { useT } from "@/lib/i18n/client";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "@/components/AppLink";
-import { useEffect, useRef, useState, useTransition, Suspense } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition, Suspense } from "react";
 
 function FittingNewInner() {
   const params = useSearchParams();
@@ -46,6 +47,41 @@ function FittingNewInner() {
   const soldOut = status ? status.global_left <= 0 : false;
   const needFit = status ? status.free_left <= 0 : false;
   const enoughFit = status ? status.balance >= status.fit_cost : false;
+
+  // 사진 처리 안내를 한 번 확인해야 사진을 고를 수 있음 (기기에 기억)
+  // 서버 렌더 때는 확인한 것으로 두고(깜빡임 방지), 브라우저에서 기기 기록을 읽음
+  const storedOk = useSyncExternalStore(
+    () => () => {},
+    () => { try { return localStorage.getItem(PHOTO_OK_KEY) === "1"; } catch { return false; } },
+    () => true,
+  );
+  const [agreedNow, setAgreedNow] = useState(false);
+  const agreed = storedOk || agreedNow;
+  const [needAgree, setNeedAgree] = useState(false);
+  function agree() {
+    try { localStorage.setItem(PHOTO_OK_KEY, "1"); } catch {}
+    setAgreedNow(true);
+    setNeedAgree(false);
+    fileRef.current?.click();
+  }
+  function pickPhoto() {
+    if (!agreed) { setNeedAgree(true); return; }
+    fileRef.current?.click();
+  }
+
+  // 저장된 전신 사진 바로 삭제
+  const [deletingPhotos, setDeletingPhotos] = useState(false);
+  const [photoMsg, setPhotoMsg] = useState("");
+  async function handleDeletePhotos() {
+    if (!confirm(t("photo.deleteConfirm"))) return;
+    setDeletingPhotos(true);
+    const r = await deleteMyPersonPhotos();
+    setDeletingPhotos(false);
+    if ("error" in r) { setPhotoMsg(r.error); return; }
+    setSavedPath(null);
+    if (!file) setPreview(null);
+    setPhotoMsg(t("photo.deleted"));
+  }
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const picked = e.target.files?.[0];
@@ -100,12 +136,15 @@ function FittingNewInner() {
             </li>
           ))}
         </ul>
-        <p className="mt-3 pt-3 border-t border-violet-100 text-xs font-semibold text-violet-500">🔒 {t("fitnew.reassure")}</p>
       </div>
+
+      {/* 올리기 전에: 내 사진이 어떻게 처리되는지 */}
+      <PhotoPrivacyCard agreed={agreed} onAgree={agree} attention={needAgree} />
+
 
       {/* 업로드 영역 */}
       <div
-        onClick={() => fileRef.current?.click()}
+        onClick={pickPhoto}
         className={`rounded-2xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition min-h-72 ${savedPath ? "mb-2" : "mb-6"} ${
           preview ? "border-violet-300 bg-violet-50" : "border-gray-200 hover:border-violet-300 hover:bg-violet-50"
         }`}
@@ -125,13 +164,23 @@ function FittingNewInner() {
       </div>
 
       {savedPath && (
-        <div className="mb-6 flex items-center justify-between text-xs">
-          <span className="text-gray-500">✓ {t("fitnew.savedPhoto")}</span>
-          <button onClick={() => fileRef.current?.click()} className="font-semibold text-violet-600 underline underline-offset-2">
-            {t("fitnew.changePhoto")}
+        <div className="mb-6">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-gray-500">✓ {t("fitnew.savedPhoto")}</span>
+            <button onClick={pickPhoto} className="font-semibold text-violet-600 underline underline-offset-2">
+              {t("fitnew.changePhoto")}
+            </button>
+          </div>
+          <button
+            onClick={handleDeletePhotos}
+            disabled={deletingPhotos}
+            className="mt-2 text-xs text-gray-400 underline underline-offset-2 disabled:opacity-50"
+          >
+            🗑️ {t("photo.delete")}
           </button>
         </div>
       )}
+      {photoMsg && <p className="-mt-4 mb-6 text-xs text-gray-500">{photoMsg}</p>}
 
       <input
         ref={fileRef}
@@ -141,42 +190,51 @@ function FittingNewInner() {
         className="hidden"
       />
 
-      {/* 오늘 남은 피팅 / FIT */}
+      {/* 남은 이용권 */}
       {status && pass && (
-        <div className="mb-4 flex items-center justify-between rounded-2xl border border-gray-100 bg-white px-4 py-3 text-sm">
-          <span className="text-gray-600">
-            {PASS_LABELS[pass.kind].emoji} {t(PASS_LABELS[pass.kind].name)}{" "}
-            {needFit ? (
-              <b className="text-gray-400">{t("pass.usedUp")}</b>
-            ) : (
-              <b className="text-violet-600">{status.free_left}{t("unit.left")}</b>
-            )}
-          </span>
-          <span className="text-gray-600">
-            💎 <b className="text-fuchsia-600">{status.balance}</b> FIT
-          </span>
+        <div className="mb-4 rounded-2xl border border-gray-100 bg-white px-4 py-3 text-sm text-gray-600">
+          {PASS_LABELS[pass.kind].emoji} {t(PASS_LABELS[pass.kind].name)}{" "}
+          {needFit ? (
+            <b className="text-gray-400">{t("pass.usedUp")}</b>
+          ) : (
+            <b className="text-violet-600">{status.free_left}{t("unit.left")}</b>
+          )}
         </div>
       )}
 
+      {/* 이용권을 다 쓴 경우: ① Pi 유료 이용권 ② FIT 무료 보상 — 서로 다른 칸으로 나눠 보여줌 */}
       {status && needFit && !soldOut && canBuy && (
-        <div className="mb-3 rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3">
-          <p className="mb-2 text-sm text-violet-700">
-            {t("buy.offer", { price: status.pi_price, n: status.pi_tryons })}
-          </p>
-          <BuyPassButton price={status.pi_price} tryOns={status.pi_tryons} onBought={refreshStatus} />
-        </div>
+        <PiPassOffer
+          className="mb-3"
+          price={status.pi_price}
+          tryOns={status.pi_tryons}
+          bonus={status.pi_bonus}
+          onBought={refreshStatus}
+        />
+      )}
+      {status && needFit && !soldOut && status.pass_mode === "pi" && status.pi_bought_today && (
+        <p className="mb-3 rounded-2xl bg-gray-50 px-4 py-3 text-xs text-gray-500">{t("pass.pi_daily.tomorrow")}</p>
       )}
 
       {status && needFit && !soldOut && (
-        <div className="mb-4 rounded-2xl bg-fuchsia-50 px-4 py-3 text-sm text-fuchsia-700">
-          {enoughFit ? (
-            <>{t("fitnew.needFitEnough", { cost: status.fit_cost })}</>
-          ) : (
-            <>
-              {t("fitnew.needFitShort", { cost: status.fit_cost })}{" "}
-              <Link href="/home" className="underline font-semibold">{t("fitnew.earnFit")}</Link>
-            </>
-          )}
+        <div className="mb-4 rounded-2xl border border-fuchsia-100 bg-fuchsia-50 px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-bold text-fuchsia-800">{t("fit.boxTitle")}</p>
+            <span className="shrink-0 text-xs text-fuchsia-700">
+              💎 <b>{status.balance}</b> FIT
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] text-fuchsia-600/80">{t("fit.freeNote")}</p>
+          <p className="mt-2 text-sm text-fuchsia-700">
+            {enoughFit ? (
+              <>{t("fitnew.needFitEnough", { cost: status.fit_cost })}</>
+            ) : (
+              <>
+                {t("fitnew.needFitShort", { cost: status.fit_cost })}{" "}
+                <Link href="/home" className="underline font-semibold">{t("fitnew.earnFit")}</Link>
+              </>
+            )}
+          </p>
         </div>
       )}
 

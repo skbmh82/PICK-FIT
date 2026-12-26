@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { REWARDS, type FitStatus } from "./config";
 import { getFitStatus, completeReferral } from "./server";
 import { getT } from "@/lib/i18n/server";
+import { passTryOnsFor } from "@/lib/pi/payments";
 
 export type CheckInResult =
   | { ok: true; streak: number; daily: number; bonus: number; balance: number }
@@ -17,6 +18,7 @@ export type MyFitStatus = FitStatus & {
   pass_mode: "pi" | "free";
   pi_price: number;
   pi_tryons: number;
+  pi_bonus: number;
 };
 
 // 클라이언트 화면용: 설정값(비용·무료 횟수)도 함께 전달 (서버 환경변수 기준)
@@ -24,7 +26,7 @@ export async function getMyFitStatus(): Promise<MyFitStatus | null> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const status = await getFitStatus(user.id);
+  const [status, passTryOns] = await Promise.all([getFitStatus(user.id), passTryOnsFor(user.id)]);
   return {
     ...status,
     fit_cost: REWARDS.fitPerExtraTryOn,
@@ -32,6 +34,7 @@ export async function getMyFitStatus(): Promise<MyFitStatus | null> {
     pass_mode: REWARDS.passMode,
     pi_price: REWARDS.piPassPrice,
     pi_tryons: REWARDS.piPassTryOns,
+    pi_bonus: passTryOns - REWARDS.piPassTryOns, // 첫 구매면 보너스, 아니면 0
   };
 }
 

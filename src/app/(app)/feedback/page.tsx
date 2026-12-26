@@ -9,6 +9,7 @@ import FeedbackForm from "@/components/FeedbackForm";
 const FEEDBACK_REWARD = 5; // 채택 시 지급 FIT (adopt_feedback 기본값과 같게)
 
 const RECENT: { icon: string; text: MessageKey; date: string }[] = [
+  { icon: "🔒", text: "fb.ch5", date: "12.26" },
   { icon: "🪞", text: "fb.ch4", date: "12.22" },
   { icon: "👆", text: "fb.ch1", date: "12.18" },
   { icon: "🔙", text: "fb.ch2", date: "12.18" },

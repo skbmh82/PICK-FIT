@@ -5,6 +5,8 @@ import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "@/components/AppLink";
 import ImageViewer from "@/components/ImageViewer";
 import TryOnRating from "@/components/TryOnRating";
+import PiPassOffer from "@/components/PiPassOffer";
+import { getMyFitStatus, type MyFitStatus } from "@/lib/rewards/actions";
 import { useT } from "@/lib/i18n/client";
 
 type Status = "processing" | "done" | "failed";
@@ -179,6 +181,13 @@ function FittingResultInner() {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [startSave, setStartSave] = useState(false);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [fitStatus, setFitStatus] = useState<MyFitStatus | null>(null);
+
+  // 결과가 나온 뒤 남은 이용권 확인 (다 썼으면 이어서 구매 안내)
+  useEffect(() => {
+    if (status !== "done") return;
+    getMyFitStatus().then(setFitStatus).catch(() => {});
+  }, [status]);
 
   // 경과 시간
   useEffect(() => {
@@ -431,6 +440,13 @@ function FittingResultInner() {
         </div>
       </div>
       <TryOnRating tryOnId={id} />
+      {/* 방금 마지막 이용권을 썼으면 여기서 바로 이어서 구매 */}
+      {fitStatus && fitStatus.pass_mode === "pi" && fitStatus.free_left <= 0 && !fitStatus.pi_bought_today && fitStatus.global_left > 0 && (
+        <div className="mb-4">
+          <p className="mb-2 text-sm font-semibold text-gray-700">{t("result.outOfPass")}</p>
+          <PiPassOffer price={fitStatus.pi_price} tryOns={fitStatus.pi_tryons} bonus={fitStatus.pi_bonus} />
+        </div>
+      )}
       <div className="flex gap-3">
         {/* 링크로 사진을 열면 Pi Browser에서 원본 크기로 잘려 보임 → 크게 보기 화면의 저장 방식 사용 */}
         <button

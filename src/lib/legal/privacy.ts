@@ -31,7 +31,7 @@ export const PRIVACY: Record<"ko" | "en", LegalDoc> = {
       {
         h: "3. 보관 기간 및 삭제",
         body: [
-          "- 본인 전신 사진: 업로드 후 30일이 지나면 자동 삭제됩니다.",
+          "- 본인 전신 사진: 업로드 후 30일이 지나면 자동 삭제됩니다. 피팅 화면의 [저장된 내 전신 사진 지금 삭제]로 언제든 바로 삭제할 수도 있습니다.",
           "- 피팅 결과 이미지: 생성 후 30일이 지나면 자동 삭제됩니다. (유료 멤버십 회원은 멤버십 기간 동안 보관)",
           "- 옷 이미지, 계정 정보, 이용 기록: 회원 탈퇴 시까지 보관하며, 탈퇴 즉시 삭제합니다.",
           "- 단, 관련 법령에 따라 보관이 필요한 거래 기록은 해당 기간 동안 보관 후 삭제합니다.",
@@ -111,7 +111,7 @@ export const PRIVACY: Record<"ko" | "en", LegalDoc> = {
       {
         h: "3. Retention and Deletion",
         body: [
-          "- Full-body photos: automatically deleted 30 days after upload.",
+          "- Full-body photos: automatically deleted 30 days after upload. You can also delete them instantly at any time with [Delete my saved photo now] on the try-on screen.",
           "- Try-on result images: automatically deleted 30 days after creation (kept for the membership period for paid members).",
           "- Clothing images, account information and usage records: kept until you delete your account, then deleted immediately.",
           "- Transaction records that must be retained by law are kept for the legally required period and then deleted.",

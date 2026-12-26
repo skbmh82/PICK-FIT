@@ -138,6 +138,8 @@ export default function CheckInCard(props: Props) {
               ? t("fit.extraAvailable", { n: extraTryOns })
               : t("fit.costHint", { cost: props.fitCost })}
           </p>
+          {/* FIT은 무료 보상 — Pi 결제와 섞이지 않게 */}
+          <p className="mt-1.5 text-[10px] text-white/70 leading-snug">{t("fit.freeNote")}</p>
         </div>
       </div>
 

@@ -6,6 +6,7 @@ import SampleGarments from "@/components/SampleGarments";
 import { getFitStatus } from "@/lib/rewards/server";
 import { REWARDS, activePass } from "@/lib/rewards/config";
 import { getT } from "@/lib/i18n/server";
+import { passTryOnsFor } from "@/lib/pi/payments";
 import { signUrls } from "@/lib/storage";
 
 // 마감까지 남은 일수 (요청 시점 기준, 서버에서 한 번 계산)
@@ -19,7 +20,7 @@ export default async function HomePage() {
   // 뒤로 가기로 떠나 진행 중으로 남은 피팅 → 결과 저장 또는 이용권 반환 (이용권·목록 조회 전에)
   await settleStuckTryOns(user!.id);
   // 서로 의존하지 않는 조회는 동시에 실행
-  const [fit, { t }, { data: rawTryOns }] = await Promise.all([
+  const [fit, { t }, { data: rawTryOns }, passTryOns] = await Promise.all([
     getFitStatus(user!.id),
     getT(),
     supabase
@@ -29,6 +30,7 @@ export default async function HomePage() {
       .eq("status", "done")
       .order("created_at", { ascending: false })
       .limit(6),
+    passTryOnsFor(user!.id), // 첫 구매면 보너스 포함
   ]);
   const signed = await signUrls((rawTryOns ?? []).map((r) => r.result_url), user!.id);
   const tryOns = rawTryOns?.map((r, i) => ({ ...r, result_url: signed[i] }));
@@ -131,7 +133,7 @@ export default async function HomePage() {
         welcomeUntil={fit.welcome_until}
         buy={
           REWARDS.passMode === "pi" && fit.free_left <= 0 && !fit.pi_bought_today
-            ? { price: REWARDS.piPassPrice, tryOns: REWARDS.piPassTryOns }
+            ? { price: REWARDS.piPassPrice, tryOns: passTryOns }
             : undefined
         }
         boughtToday={fit.pi_bought_today}

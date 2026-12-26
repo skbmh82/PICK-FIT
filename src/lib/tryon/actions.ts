@@ -44,6 +44,31 @@ export async function deleteTryOn(tryOnId: string) {
   revalidatePath("/home");
 }
 
+// 내 전신 사진 지금 바로 모두 삭제 (30일 자동 삭제를 기다리지 않고). 피팅 결과는 남김
+export async function deleteMyPersonPhotos(): Promise<{ ok: true } | { error: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { t } = await getT();
+  if (!user) return { error: t("err.login") };
+
+  // 진행 중인 피팅이 있으면 AI가 사진을 읽는 중일 수 있어 막음 (10분 넘게 멈춘 건 무시)
+  const { count } = await supabase
+    .from("try_ons")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .in("status", ["pending", "processing"])
+    .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString());
+  if ((count ?? 0) > 0) return { error: t("err.deleteProcessing") };
+
+  const prefix = `${user.id}/person`;
+  const files = (await listAll(prefix)).filter((f) => f.id !== null);
+  if (files.length > 0) {
+    const removed = await removeFiles(files.map((f) => `${prefix}/${f.name}`)).catch(() => 0);
+    if (removed < files.length) return { error: t("err.deleteFailed") };
+  }
+  return { ok: true };
+}
+
 // 가장 최근에 올린 전신 사진 (다음 피팅에 그대로 쓰기 위함). 30일 지나면 자동 삭제되어 null
 export async function getLastPersonPhoto(): Promise<{ path: string; url: string } | null> {
   const supabase = await createClient();

@@ -14,6 +14,16 @@ export const DAILY_PASS = "daily_pass";
 
 type Result = { ok: true; status: string } | { ok: false; error: string; status?: number };
 
+// 이번 결제로 받을 피팅 횟수: 기본 + (완료된 결제가 한 번도 없으면 첫 구매 보너스)
+export async function passTryOnsFor(userId: string): Promise<number> {
+  const { count } = await supabaseAdmin
+    .from("pi_payments")
+    .select("payment_id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("status", "completed");
+  return REWARDS.piPassTryOns + ((count ?? 0) === 0 ? REWARDS.piFirstBonus : 0);
+}
+
 async function getPiUid(userId: string): Promise<string | null> {
   const { data } = await supabaseAdmin.from("users").select("pi_uid").eq("id", userId).single();
   return data?.pi_uid ?? null;
@@ -65,7 +75,7 @@ export async function approvePiPayment(userId: string, paymentId: string): Promi
       pi_uid: piUid,
       product: DAILY_PASS,
       amount: p.amount,
-      tryons: REWARDS.piPassTryOns,
+      tryons: await passTryOnsFor(userId),
       status: "approved",
     });
     if (error && error.code !== "23505") return { ok: false, error: "db_insert_failed", status: 500 };
@@ -101,7 +111,7 @@ export async function completePiPayment(userId: string, paymentId: string, txid:
       pi_uid: piUid,
       product: DAILY_PASS,
       amount: p.amount,
-      tryons: REWARDS.piPassTryOns,
+      tryons: await passTryOnsFor(userId),
       status: "approved",
     });
   }
