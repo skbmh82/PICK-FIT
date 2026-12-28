@@ -20,7 +20,7 @@ export default async function HomePage() {
   // 뒤로 가기로 떠나 진행 중으로 남은 피팅 → 결과 저장 또는 이용권 반환 (이용권·목록 조회 전에)
   await settleStuckTryOns(user!.id);
   // 서로 의존하지 않는 조회는 동시에 실행
-  const [fit, { t }, { data: rawTryOns }, passTryOns] = await Promise.all([
+  const [fit, { t }, { data: rawTryOns }, passTryOns, { data: myGarmentRows }, { data: triedRows }] = await Promise.all([
     getFitStatus(user!.id),
     getT(),
     supabase
@@ -31,8 +31,27 @@ export default async function HomePage() {
       .order("created_at", { ascending: false })
       .limit(6),
     passTryOnsFor(user!.id), // 첫 구매면 보너스 포함
+    // 출석 직후 "올려둔 옷 바로 입어보기"용
+    supabase
+      .from("garments")
+      .select("id, image_url")
+      .eq("user_id", user!.id)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase.from("try_ons").select("garment_id").eq("user_id", user!.id).not("garment_id", "is", null),
   ]);
-  const signed = await signUrls((rawTryOns ?? []).map((r) => r.result_url), user!.id);
+  // 아직 안 입어 본 옷을 먼저, 최대 6벌
+  const tried = new Set((triedRows ?? []).map((r) => r.garment_id));
+  const pickedGarments = [...(myGarmentRows ?? [])]
+    .sort((a, b) => Number(tried.has(a.id)) - Number(tried.has(b.id)))
+    .slice(0, 6);
+  const [signed, garmentUrls] = await Promise.all([
+    signUrls((rawTryOns ?? []).map((r) => r.result_url), user!.id),
+    signUrls(pickedGarments.map((g) => g.image_url), user!.id),
+  ]);
+  const myGarments = pickedGarments
+    .map((g, i) => ({ id: g.id, url: garmentUrls[i], tried: tried.has(g.id) }))
+    .filter((g): g is { id: string; url: string; tried: boolean } => !!g.url);
   const tryOns = rawTryOns?.map((r, i) => ({ ...r, result_url: signed[i] }));
   const pass = activePass(fit);
   // 가입 환영권 남은 일수 (당일 마감이면 0)
@@ -142,6 +161,7 @@ export default async function HomePage() {
         bonus7={REWARDS.streak7Bonus}
         bonus14={REWARDS.streak14Bonus}
         suggestSamples={!tryOns || tryOns.length === 0}
+        myGarments={myGarments}
       />
 
       {/* 최근 피팅 */}

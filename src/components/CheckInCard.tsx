@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import BuyPassButton from "./BuyPassButton";
 import SampleGarments from "./SampleGarments";
+import Link from "./AppLink";
 
 // 마감일까지 남은 일수 (KST 날짜 기준, 오늘 마감 = 0)
 function daysUntil(iso: string) {
@@ -30,6 +31,7 @@ type Props = {
   bonus7: number;
   bonus14: number;
   suggestSamples?: boolean; // 아직 피팅을 안 해 본 사람 → 출석 후 샘플 옷으로 이어 줌
+  myGarments?: { id: string; url: string; tried: boolean }[]; // 올려둔 옷 (안 입어 본 옷 먼저)
 };
 
 export default function CheckInCard(props: Props) {
@@ -45,7 +47,11 @@ export default function CheckInCard(props: Props) {
   const pass = PASS_LABELS[props.passKind];
   const passEmpty = props.passLeft <= 0;
   // 이용권이 없으면 샘플을 골라도 바로 입어 볼 수 없으므로 권하지 않음
-  const canSuggest = !!props.suggestSamples && !passEmpty;
+  const canSuggestSamples = !!props.suggestSamples && !passEmpty;
+  // 올려둔 옷이 있으면 이용권이 없어도 권함 (피팅 화면에서 Pi 이용권·FIT 안내)
+  const myGarments = props.myGarments ?? [];
+  const hasMine = myGarments.length > 0;
+  const canSuggest = hasMine || canSuggestSamples;
   const extraTryOns = Math.floor(balance / props.fitCost);
 
   function handleCheckIn() {
@@ -198,7 +204,7 @@ export default function CheckInCard(props: Props) {
             onClick={() => setSheetOpen(true)}
             className="mt-2 w-full py-3 rounded-xl text-sm font-semibold border border-violet-200 bg-violet-50 text-violet-700"
           >
-            👚 {t("sample.title")}
+            👚 {hasMine ? t("mine.title") : t("sample.title")}
           </button>
         )}
 
@@ -227,7 +233,32 @@ export default function CheckInCard(props: Props) {
                 🎁 {t("first.free", { n: props.passLeft })}
               </p>
             )}
-            <SampleGarments className="mt-4" />
+            {hasMine && (
+              <div className="mt-4 rounded-2xl border border-violet-100 bg-white p-4">
+                <p className="text-sm font-bold text-gray-900">👗 {t("mine.title")}</p>
+                <p className="mt-0.5 mb-3 text-xs text-gray-500">{t("mine.sub")}</p>
+                <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
+                  {myGarments.map((g) => (
+                    <Link
+                      key={g.id}
+                      href={`/fitting/new?garmentId=${g.id}`}
+                      className="relative aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-gray-50"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={g.url} alt={t("alt.garment")} className="h-full w-full object-cover" />
+                      <span
+                        className={`absolute inset-x-0 bottom-0 py-1 text-center text-[10px] font-bold text-white ${
+                          g.tried ? "bg-black/45" : "bg-gradient-to-r from-violet-600 to-fuchsia-500"
+                        }`}
+                      >
+                        {g.tried ? t("mine.again") : t("mine.try")}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+            {canSuggestSamples && <SampleGarments className="mt-4" />}
             <button
               type="button"
               onClick={() => setSheetOpen(false)}
