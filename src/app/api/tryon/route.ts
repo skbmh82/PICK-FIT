@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { failTryOn } from "@/lib/rewards/server";
 import { getT } from "@/lib/i18n/server";
 import { signUrl, signUrls } from "@/lib/storage";
+import { fitToThreeFour } from "@/lib/tryon/fit34";
 import Replicate from "replicate";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -77,19 +78,23 @@ export async function POST(request: NextRequest) {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   const webhook = host ? { webhook: `https://${host}/api/tryon/webhook`, webhook_events_filter: ["completed" as const] } : {};
 
+  // 사진을 3:4로 맞춰 보냄 (찌그러짐 방지). 실패하면 원본 주소 + 모델 자체 자르기로 대체
+  const [human34, garm34] = await Promise.all([fitToThreeFour(humanImg), fitToThreeFour(garmImg)]);
+
   const maxAttempts = 4;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const prediction = await replicate.predictions.create({
         version: "0513734a452173b8173e907e3a59d19a36266e55b48528559432bd21c7d7e985",
         input: {
-          human_img: humanImg,
-          garm_img: garmImg,
+          human_img: human34 ?? humanImg,
+          garm_img: garm34 ?? garmImg,
           garment_des: idmCategory === "lower_body" ? "pants/skirt" : idmCategory === "dresses" ? "dress" : "top/jacket",
           category: idmCategory,
-          is_checked: true,
-          is_checked_crop: true,
-          denoise_steps: 40,
+          // 이 모델 버전의 옵션 이름은 crop/steps (예전 is_checked_crop/denoise_steps는 무시돼 왔음)
+          // 3:4로 맞춘 경우 자르지 않음, 대체 경로(원본 주소)일 때만 모델이 3:4로 잘라 처리
+          crop: !human34,
+          steps: 40,
           seed: 42,
         },
         ...webhook,

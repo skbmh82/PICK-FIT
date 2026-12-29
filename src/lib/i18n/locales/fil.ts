@@ -221,6 +221,7 @@ export const fil: Messages = {
   "mine.try": "Subukan",
   "mine.again": "Ulit",
   "fb.ch6": "Pagka-check-in, masusubukan mo agad ang damit sa wardrobe mo",
+  "fb.ch7": "Hindi na nababanat ang full-body photo, kaya mas natural ang pantalon at bestida",
   "rate.cutTip": "Gumamit ng larawang kita mula ulo hanggang paa para mas natural ang resulta.",
   "activity.feedback": "Gantimpala sa ginamit na feedback",
   "fb.recent": "Mga bago ✨",

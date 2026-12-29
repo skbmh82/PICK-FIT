@@ -221,6 +221,7 @@ export const zh: Messages = {
   "mine.try": "试穿",
   "mine.again": "再试",
   "fb.ch6": "签到后可以马上试穿衣橱里的衣服",
+  "fb.ch7": "全身照不再被压扁变形，裤子和连衣裙更自然了",
   "rate.cutTip": "使用从头到脚完整的照片，效果会更自然。",
   "activity.feedback": "意见采纳奖励",
   "fb.recent": "最近的更新 ✨",

@@ -221,6 +221,7 @@ export const ja: Messages = {
   "mine.try": "試着",
   "mine.again": "もう一度",
   "fb.ch6": "出席したらクローゼットの服をすぐ試着できます",
+  "fb.ch7": "全身写真の比率を保つようにして、パンツやワンピースがより自然になりました",
   "rate.cutTip": "頭からつま先まで写った写真だと、より自然に仕上がります。",
   "activity.feedback": "ご意見採用ボーナス",
   "fb.recent": "最近のアップデート ✨",

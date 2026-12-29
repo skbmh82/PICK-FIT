@@ -221,6 +221,7 @@ export const vi: Messages = {
   "mine.try": "Thử",
   "mine.again": "Thử lại",
   "fb.ch6": "Sau khi điểm danh, bạn có thể thử ngay đồ trong tủ",
+  "fb.ch7": "Ảnh toàn thân không còn bị méo, quần và váy trông tự nhiên hơn",
   "rate.cutTip": "Hãy dùng ảnh thấy rõ từ đầu đến chân để kết quả tự nhiên hơn.",
   "activity.feedback": "Thưởng góp ý được chọn",
   "fb.recent": "Có gì mới ✨",

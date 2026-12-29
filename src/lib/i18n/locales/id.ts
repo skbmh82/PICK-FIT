@@ -221,6 +221,7 @@ export const id: Messages = {
   "mine.try": "Coba",
   "mine.again": "Lagi",
   "fb.ch6": "Setelah absen, kamu bisa langsung mencoba pakaian di lemarimu",
+  "fb.ch7": "Foto seluruh badan tidak lagi gepeng, jadi celana dan gaun terlihat lebih alami",
   "rate.cutTip": "Pakai foto yang terlihat dari kepala sampai kaki agar hasilnya lebih alami.",
   "activity.feedback": "Hadiah masukan dipakai",
   "fb.recent": "Yang baru ✨",
