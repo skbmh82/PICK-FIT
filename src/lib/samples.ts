@@ -15,4 +15,6 @@ export const SAMPLE_GARMENTS = [
 
 export type SampleId = (typeof SAMPLE_GARMENTS)[number]["id"];
 
-export const sampleUrl = (file: string) => `/samples/${file}`;
+// 휴대폰이 샘플 사진을 하루 저장(next.config.ts) → 사진을 바꾸면 이 숫자를 올려 새로 받게 함
+const SAMPLE_VER = "2";
+export const sampleUrl = (file: string) => `/samples/${file}?v=${SAMPLE_VER}`;
